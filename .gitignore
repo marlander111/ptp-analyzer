@@ -11,3 +11,18 @@ pcaps
 !ptp_example.png
 !ptp_example_ok.png
 !ptp_example_nok.png
+# --- v2 ---
+!tests/data/**/*.pcap
+!tests/data/**/*.pcapng
+.venv/
+build/
+dist/
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+ptp-reports/

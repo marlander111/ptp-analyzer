@@ -1,0 +1,30 @@
+"""Exact time handling: integer nanoseconds since the Unix epoch, never floats."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+type TimestampNs = int
+"""Nanoseconds since 1970-01-01T00:00:00Z (capture clock or PTP timescale, as documented by the user)."""
+
+NS_PER_SECOND = 1_000_000_000
+
+_EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
+
+
+def format_utc(timestamp: TimestampNs) -> str:
+    """ISO 8601 UTC with nanosecond precision, e.g. ``2026-12-02T11:37:26.506123456Z``.
+
+    Negative timestamps (before the epoch) are supported; fractional digits are always nine.
+    """
+    seconds, nanos = divmod(timestamp, NS_PER_SECOND)
+    moment = _EPOCH + dt.timedelta(seconds=seconds)
+    return f"{moment:%Y-%m-%dT%H:%M:%S}.{nanos:09d}Z"
+
+
+def offset_seconds(timestamp: TimestampNs, origin: TimestampNs) -> str:
+    """Signed offset ``timestamp - origin`` in seconds with nanosecond precision, e.g. ``+12.000000250``."""
+    delta = timestamp - origin
+    sign = "-" if delta < 0 else "+"
+    seconds, nanos = divmod(abs(delta), NS_PER_SECOND)
+    return f"{sign}{seconds}.{nanos:09d}"

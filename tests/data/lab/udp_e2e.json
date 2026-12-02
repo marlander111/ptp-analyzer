@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "scenario": "udp_e2e",
+  "description": "IEEE 1588 default profile, E2E, UDPv4 multicast",
+  "profile": "default-e2e",
+  "transport": "UDPv4",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    0
+  ],
+  "nominal": {
+    "sync_ms": 1000.0,
+    "announce_ms": 2000.0,
+    "delay_req_ms": 1000.0
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "f6:24:e1:6a:59:c4",
+      "clock_identity": "f624e1.fffe.6a59c4",
+      "port_identity": "f624e1.fffe.6a59c4-1",
+      "domain": 0,
+      "ip": "10.10.0.1"
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "92:23:e8:0e:5f:81",
+      "clock_identity": "9223e8.fffe.0e5f81",
+      "port_identity": "9223e8.fffe.0e5f81-1",
+      "domain": 0,
+      "ip": "10.10.0.11"
+    }
+  ],
+  "events": [],
+  "expected": {
+    "hypotheses": [],
+    "acceptable": [],
+    "affected_streams": [],
+    "unaffected_streams": [
+      "f624e1.fffe.6a59c4-1",
+      "9223e8.fffe.0e5f81-1"
+    ],
+    "signature": "no anomalies; IEEE 1588 default profile over UDPv4 multicast",
+    "notes": ""
+  },
+  "observations": [],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1098",
+    "python": "3.13.18",
+    "seed": "20261202",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)"
+  },
+  "pcap": {
+    "file": "udp_e2e.pcap",
+    "sha256": "174e64c05d4a793c18dc0b9d472772db5ddb5c480deea39427430fec34020fe5",
+    "frames": 399,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796213413085791844,
+    "last_ns": 1796213502713033395,
+    "first_utc": "2026-12-02T12:10:13.085791844Z",
+    "duration_s": 89.627242
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "399 PTP / 399 frames; {'ANNOUNCE': 45, 'DELAY_REQ': 88, 'DELAY_RESP': 88, 'FOLLOW_UP': 89, 'SYNC': 89}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'UDPv4': 399} (expected UDPv4)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [0] (expected [0])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 1000.122 ms (nominal 1000.0)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 0.588 ms at +54.849 s (frame 241) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      },
+      {
+        "name": "crosscheck.tshark",
+        "passed": true,
+        "detail": "tshark ptp frames 399, lab parser 399"
+      }
+    ]
+  }
+}

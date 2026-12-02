@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "scenario": "gm_degraded",
+  "description": "GM clockClass 6\u21927 (20 s)\u2192140 (35 s)\u21926 (50 s) via pmc",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "3a:d8:01:8e:8a:92",
+      "clock_identity": "3ad801.fffe.8e8a92",
+      "port_identity": "3ad801.fffe.8e8a92-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "da:8e:a8:90:f2:91",
+      "clock_identity": "da8ea8.fffe.90f291",
+      "port_identity": "da8ea8.fffe.90f291-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "clock_quality_change",
+      "node": "gm",
+      "start_ns": 1796213156925672290,
+      "end_ns": 1796213157030097174,
+      "method": "native_pmc",
+      "params": {
+        "meaning": "holdover in specification",
+        "clock_class": 7,
+        "time_traceable": true,
+        "frequency_traceable": true,
+        "clock_accuracy": 33,
+        "offset_scaled_log_variance": 20061
+      },
+      "expected_hypotheses": [
+        "source"
+      ],
+      "start_offset_s": 20.19123,
+      "end_offset_s": 20.295655,
+      "duration_s": 0.104425,
+      "start_utc": "2026-12-02T12:05:56.925672290Z",
+      "end_utc": "2026-12-02T12:05:57.030097174Z"
+    },
+    {
+      "id": "e2",
+      "kind": "clock_quality_change",
+      "node": "gm",
+      "start_ns": 1796213171925656307,
+      "end_ns": 1796213172030359640,
+      "method": "native_pmc",
+      "params": {
+        "meaning": "holdover out of specification",
+        "clock_class": 140,
+        "time_traceable": false,
+        "frequency_traceable": false,
+        "clock_accuracy": 254,
+        "offset_scaled_log_variance": 65535
+      },
+      "expected_hypotheses": [
+        "source"
+      ],
+      "start_offset_s": 35.191214,
+      "end_offset_s": 35.295918,
+      "duration_s": 0.104703,
+      "start_utc": "2026-12-02T12:06:11.925656307Z",
+      "end_utc": "2026-12-02T12:06:12.030359640Z"
+    },
+    {
+      "id": "e3",
+      "kind": "clock_quality_change",
+      "node": "gm",
+      "start_ns": 1796213186925743748,
+      "end_ns": 1796213187030974375,
+      "method": "native_pmc",
+      "params": {
+        "meaning": "locked again",
+        "clock_class": 6,
+        "time_traceable": true,
+        "frequency_traceable": true,
+        "clock_accuracy": 33,
+        "offset_scaled_log_variance": 20061
+      },
+      "expected_hypotheses": [
+        "source"
+      ],
+      "start_offset_s": 50.191302,
+      "end_offset_s": 50.296532,
+      "duration_s": 0.105231,
+      "start_utc": "2026-12-02T12:06:26.925743748Z",
+      "end_utc": "2026-12-02T12:06:27.030974375Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "source"
+    ],
+    "acceptable": [],
+    "affected_streams": [
+      "3ad801.fffe.8e8a92-1"
+    ],
+    "unaffected_streams": [],
+    "signature": "Announce clockClass 6\u21927\u2192140\u21926 with traceability flags dropping at 140; message timing unaffected",
+    "notes": ""
+  },
+  "observations": [],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1098",
+    "python": "3.13.18",
+    "seed": "20261202",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)"
+  },
+  "pcap": {
+    "file": "gm_degraded.pcap",
+    "sha256": "f9a810b352e91dc1b05bb62a3426dbafe8049412e1527ce8094e84f295b1e501",
+    "frames": 5019,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796213136734441889,
+    "last_ns": 1796213206671094767,
+    "first_utc": "2026-12-02T12:05:36.734441889Z",
+    "duration_s": 69.936653
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "5019 PTP / 5019 frames; {'ANNOUNCE': 559, 'DELAY_REQ': 1113, 'DELAY_RESP': 1113, 'FOLLOW_UP': 1117, 'SYNC': 1117}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 5019} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.650 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 3.596 ms at +57.466 s (frame 4110) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      },
+      {
+        "name": "crosscheck.tshark",
+        "passed": true,
+        "detail": "tshark ptp frames 5019, lab parser 5019"
+      },
+      {
+        "name": "e1.announce_class_7",
+        "passed": true,
+        "detail": "first Announce with clockClass 7/timeTraceable True 21.2 ms after pmc (frame 1454); previous class 6"
+      },
+      {
+        "name": "e2.announce_class_140",
+        "passed": true,
+        "detail": "first Announce with clockClass 140/timeTraceable False 42.4 ms after pmc (frame 2540); previous class 7"
+      },
+      {
+        "name": "e3.announce_class_6",
+        "passed": true,
+        "detail": "first Announce with clockClass 6/timeTraceable True 60.4 ms after pmc (frame 3596); previous class 140"
+      },
+      {
+        "name": "announce.timeline",
+        "passed": true,
+        "detail": "4 distinct announce states: [6, 7, 140, 6]"
+      }
+    ]
+  }
+}

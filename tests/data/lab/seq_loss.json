@@ -1,0 +1,415 @@
+{
+  "schema_version": 1,
+  "scenario": "seq_loss",
+  "description": "GM frames removed: 600 ms outage at 25 s, 10% Sync loss 35-45 s (post-processed)",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "3a:55:d3:7e:10:2d",
+      "clock_identity": "3a55d3.fffe.7e102d",
+      "port_identity": "3a55d3.fffe.7e102d-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "3e:34:d4:df:6c:51",
+      "clock_identity": "3e34d4.fffe.df6c51",
+      "port_identity": "3e34d4.fffe.df6c51-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "frame_removal_outage",
+      "node": "gm",
+      "start_ns": 1796213299090186718,
+      "end_ns": 1796213299690186718,
+      "method": "postprocess",
+      "params": {
+        "removed_count": 35,
+        "removed_by_message_type": {
+          "0": 10,
+          "8": 10,
+          "11": 5,
+          "9": 10
+        },
+        "removed": [
+          {
+            "original_frame_no": 1814,
+            "message_type": 0,
+            "sequence_id": 438
+          },
+          {
+            "original_frame_no": 1815,
+            "message_type": 8,
+            "sequence_id": 438
+          },
+          {
+            "original_frame_no": 1816,
+            "message_type": 11,
+            "sequence_id": 220
+          },
+          {
+            "original_frame_no": 1818,
+            "message_type": 9,
+            "sequence_id": 436
+          },
+          {
+            "original_frame_no": 1819,
+            "message_type": 0,
+            "sequence_id": 439
+          },
+          {
+            "original_frame_no": 1820,
+            "message_type": 8,
+            "sequence_id": 439
+          },
+          {
+            "original_frame_no": 1822,
+            "message_type": 9,
+            "sequence_id": 437
+          },
+          {
+            "original_frame_no": 1823,
+            "message_type": 0,
+            "sequence_id": 440
+          },
+          {
+            "original_frame_no": 1824,
+            "message_type": 8,
+            "sequence_id": 440
+          },
+          {
+            "original_frame_no": 1826,
+            "message_type": 9,
+            "sequence_id": 438
+          },
+          {
+            "original_frame_no": 1827,
+            "message_type": 11,
+            "sequence_id": 221
+          },
+          {
+            "original_frame_no": 1828,
+            "message_type": 0,
+            "sequence_id": 441
+          },
+          {
+            "original_frame_no": 1829,
+            "message_type": 8,
+            "sequence_id": 441
+          },
+          {
+            "original_frame_no": 1831,
+            "message_type": 9,
+            "sequence_id": 439
+          },
+          {
+            "original_frame_no": 1833,
+            "message_type": 9,
+            "sequence_id": 440
+          },
+          {
+            "original_frame_no": 1834,
+            "message_type": 0,
+            "sequence_id": 442
+          },
+          {
+            "original_frame_no": 1835,
+            "message_type": 8,
+            "sequence_id": 442
+          },
+          {
+            "original_frame_no": 1837,
+            "message_type": 9,
+            "sequence_id": 441
+          },
+          {
+            "original_frame_no": 1838,
+            "message_type": 11,
+            "sequence_id": 222
+          },
+          {
+            "original_frame_no": 1839,
+            "message_type": 0,
+            "sequence_id": 443
+          },
+          {
+            "original_frame_no": 1840,
+            "message_type": 8,
+            "sequence_id": 443
+          },
+          {
+            "original_frame_no": 1842,
+            "message_type": 9,
+            "sequence_id": 442
+          },
+          {
+            "original_frame_no": 1844,
+            "message_type": 9,
+            "sequence_id": 443
+          },
+          {
+            "original_frame_no": 1845,
+            "message_type": 0,
+            "sequence_id": 444
+          },
+          {
+            "original_frame_no": 1846,
+            "message_type": 8,
+            "sequence_id": 444
+          },
+          {
+            "original_frame_no": 1847,
+            "message_type": 11,
+            "sequence_id": 223
+          },
+          {
+            "original_frame_no": 1849,
+            "message_type": 9,
+            "sequence_id": 444
+          },
+          {
+            "original_frame_no": 1850,
+            "message_type": 0,
+            "sequence_id": 445
+          },
+          {
+            "original_frame_no": 1851,
+            "message_type": 8,
+            "sequence_id": 445
+          },
+          {
+            "original_frame_no": 1852,
+            "message_type": 0,
+            "sequence_id": 446
+          },
+          {
+            "original_frame_no": 1853,
+            "message_type": 8,
+            "sequence_id": 446
+          },
+          {
+            "original_frame_no": 1855,
+            "message_type": 9,
+            "sequence_id": 445
+          },
+          {
+            "original_frame_no": 1856,
+            "message_type": 11,
+            "sequence_id": 224
+          },
+          {
+            "original_frame_no": 1857,
+            "message_type": 0,
+            "sequence_id": 447
+          },
+          {
+            "original_frame_no": 1858,
+            "message_type": 8,
+            "sequence_id": 447
+          }
+        ]
+      },
+      "expected_hypotheses": [
+        "path_forward",
+        "capture_artifact"
+      ],
+      "start_offset_s": 25.221708,
+      "end_offset_s": 25.821708,
+      "duration_s": 0.6,
+      "start_utc": "2026-12-02T12:08:19.090186718Z",
+      "end_utc": "2026-12-02T12:08:19.690186718Z"
+    },
+    {
+      "id": "e2",
+      "kind": "frame_removal_random",
+      "node": "gm",
+      "start_ns": 1796213309090186718,
+      "end_ns": 1796213319090186718,
+      "method": "postprocess",
+      "params": {
+        "removed_count": 9,
+        "removed_by_message_type": {
+          "0": 9
+        },
+        "removed": [
+          {
+            "original_frame_no": 2644,
+            "message_type": 0,
+            "sequence_id": 617
+          },
+          {
+            "original_frame_no": 2666,
+            "message_type": 0,
+            "sequence_id": 621
+          },
+          {
+            "original_frame_no": 2675,
+            "message_type": 0,
+            "sequence_id": 624
+          },
+          {
+            "original_frame_no": 2726,
+            "message_type": 0,
+            "sequence_id": 634
+          },
+          {
+            "original_frame_no": 2796,
+            "message_type": 0,
+            "sequence_id": 649
+          },
+          {
+            "original_frame_no": 2875,
+            "message_type": 0,
+            "sequence_id": 667
+          },
+          {
+            "original_frame_no": 3045,
+            "message_type": 0,
+            "sequence_id": 707
+          },
+          {
+            "original_frame_no": 3051,
+            "message_type": 0,
+            "sequence_id": 708
+          },
+          {
+            "original_frame_no": 3173,
+            "message_type": 0,
+            "sequence_id": 735
+          }
+        ]
+      },
+      "expected_hypotheses": [
+        "path_forward",
+        "capture_artifact"
+      ],
+      "start_offset_s": 35.221708,
+      "end_offset_s": 45.221708,
+      "duration_s": 10.0,
+      "start_utc": "2026-12-02T12:08:29.090186718Z",
+      "end_utc": "2026-12-02T12:08:39.090186718Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "path_forward"
+    ],
+    "acceptable": [
+      "capture_artifact"
+    ],
+    "affected_streams": [
+      "3a55d3.fffe.7e102d-1"
+    ],
+    "unaffected_streams": [],
+    "signature": "sequence gaps in GM streams only inside the windows; Sync without Follow_Up partners and orphan Follow_Up during random loss",
+    "notes": ""
+  },
+  "observations": [],
+  "postprocessing": [
+    "remove_frames: all GM frames in a 600 ms outage (35) and 10% of Sync in a 10 s window (9); frame numbers refer to the raw capture"
+  ],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1098",
+    "python": "3.13.18",
+    "seed": "20261202",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)"
+  },
+  "pcap": {
+    "file": "seq_loss.pcap",
+    "sha256": "b0acaf144d5b74e85ca419bc9d3c093c42235c957ee3c77c8f5e3d9a121630c4",
+    "frames": 4279,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796213273868478512,
+    "last_ns": 1796213333832297435,
+    "first_utc": "2026-12-02T12:07:53.868478512Z",
+    "duration_s": 59.963819
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "4279 PTP / 4279 frames; {'ANNOUNCE': 474, 'DELAY_REQ': 965, 'DELAY_RESP': 955, 'FOLLOW_UP': 947, 'SYNC': 938}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 4279} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.658 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 3.203 ms at +10.747 s (frame 765) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 44 inside"
+      },
+      {
+        "name": "crosscheck.tshark",
+        "passed": true,
+        "detail": "tshark ptp frames 4279, lab parser 4279"
+      },
+      {
+        "name": "e1.seq_gaps",
+        "passed": true,
+        "detail": "sequence gaps by type {0: 10, 8: 10, 11: 5, 9: 10} vs removed {0: 10, 8: 10, 11: 5, 9: 10}"
+      },
+      {
+        "name": "e1.silence",
+        "passed": true,
+        "detail": "0 GM frames inside the outage"
+      },
+      {
+        "name": "e2.seq_gaps",
+        "passed": true,
+        "detail": "sequence gaps by type {0: 9} vs removed {0: 9}"
+      }
+    ]
+  }
+}

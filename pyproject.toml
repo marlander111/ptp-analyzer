@@ -1,0 +1,104 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ptp-analyzer"
+dynamic = ["version"]
+description = "Offline PTP (IEEE 1588 / ITU-T G.8275.x / gPTP) synchronisation diagnostics from pcap captures"
+readme = "README.md"
+requires-python = ">=3.12"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["ptp", "ieee1588", "g.8275.1", "pcap", "synchronization", "telecom"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Telecommunications Industry",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: System :: Networking :: Monitoring",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "hypothesis>=6.120",
+    "ruff>=0.15",
+    "mypy>=1.15",
+    "pre-commit>=4.0",
+]
+
+[project.scripts]
+ptp-analyzer = "ptp_analyzer.cli.main:main"
+
+[project.urls]
+Repository = "https://github.com/marlander111/ptp-analyzer"
+
+[tool.hatch.version]
+path = "src/ptp_analyzer/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ptp_analyzer"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ptp_analyzer", "tests", "tools", "README.md", "LICENSE", "pyproject.toml"]
+exclude = ["tests/__init__.py", "tests/runUt.py", "tests/testutils"]
+
+# Legacy v1 code stays untouched until milestone M10 and is excluded from v2 tooling.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests", "tools/lab"]
+extend-exclude = [
+    "PtpAnalyzer.py",
+    "mptp",
+    "cmdapp",
+    "appcommon",
+    "tests/__init__.py",
+    "tests/runUt.py",
+    "tests/testutils",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "B", "C4", "UP", "SIM", "RUF", "PTH", "PT", "S", "ERA", "PL"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S311", "S603", "PLR0915"]
+"tools/lab/**" = ["S603", "S607", "S101", "S311", "PLR0915", "PLR0912", "PLR0911", "PLR0917"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+files = ["src", "tests", "tools/lab"]
+mypy_path = ["src", "tools/lab", "."]
+explicit_package_bases = true
+exclude = ['^tests/__init__\.py$', '^tests/runUt\.py$', '^tests/testutils/']
+
+[tool.pytest.ini_options]
+minversion = "8.3"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+pythonpath = [".", "tools/lab"]
+filterwarnings = ["error"]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["ptp_analyzer"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]

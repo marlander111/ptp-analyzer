@@ -1,0 +1,54 @@
+"""End-to-end: the installed command and ``python -m`` behave the same on Linux and Windows."""
+
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from ptp_analyzer import __version__
+from tests.paths import LAB_DIR, LAB_TOOL_DIR, REPO_ROOT
+
+
+def run(*argv: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        list(argv),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        env=env,
+        cwd=REPO_ROOT,
+    )
+
+
+@pytest.mark.parametrize(
+    ("argv", "code", "needle"),
+    [
+        (["--version"], 0, f"ptp-analyzer {__version__}"),
+        ([], 2, "usage: ptp-analyzer"),
+        (["--bogus"], 2, "unrecognized arguments: --bogus"),
+    ],
+)
+def test_python_m(argv: list[str], code: int, needle: str) -> None:
+    result = run(sys.executable, "-m", "ptp_analyzer", *argv)
+    assert result.returncode == code
+    assert needle in result.stdout + result.stderr
+
+
+def test_console_script_is_installed() -> None:
+    script = shutil.which("ptp-analyzer")
+    if script is None:
+        pytest.skip("package not installed with its console script (pip install -e .)")
+    result = run(script, "--version")
+    assert result.returncode == 0
+    assert __version__ in result.stdout
+
+
+def test_lab_verify_survives_legacy_code_page() -> None:
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+    result = run(sys.executable, str(LAB_TOOL_DIR / "verify.py"), str(LAB_DIR), "--scenario", "healthy", "-v", env=env)
+    assert result.returncode == 0, result.stderr
+    assert "1/1 scenarios passed" in result.stdout

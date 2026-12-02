@@ -1,0 +1,4 @@
+# Test corpus: byte-exact on every platform (SHA-256 in ground truth and SOURCES.md).
+tests/data/** -text
+*.pcap binary
+*.pcapng binary

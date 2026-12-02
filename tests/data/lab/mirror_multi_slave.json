@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "scenario": "mirror_multi_slave",
+  "description": "1 GM + 3 slaves, capture on the bridge; slave2 frozen 20-35 s",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "mirror",
+  "capture_node": "sw:br0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "92:c4:df:7b:0c:db",
+      "clock_identity": "92c4df.fffe.7b0cdb",
+      "port_identity": "92c4df.fffe.7b0cdb-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave1",
+      "role": "slave",
+      "netns": "pl-slave1",
+      "interface": "eth0",
+      "mac": "7a:3a:1b:a0:6b:f3",
+      "clock_identity": "7a3a1b.fffe.a06bf3",
+      "port_identity": "7a3a1b.fffe.a06bf3-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave2",
+      "role": "slave",
+      "netns": "pl-slave2",
+      "interface": "eth0",
+      "mac": "a6:7f:2a:f4:f5:3e",
+      "clock_identity": "a67f2a.fffe.f4f53e",
+      "port_identity": "a67f2a.fffe.f4f53e-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave3",
+      "role": "slave",
+      "netns": "pl-slave3",
+      "interface": "eth0",
+      "mac": "3a:1f:2c:0c:71:91",
+      "clock_identity": "3a1f2c.fffe.0c7191",
+      "port_identity": "3a1f2c.fffe.0c7191-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "slave_freeze",
+      "node": "slave2",
+      "start_ns": 1796213357817287981,
+      "end_ns": 1796213372327786722,
+      "method": "native_sigstop",
+      "params": {
+        "pulse_ms": 120,
+        "pulses": [
+          {
+            "start_ns": 1796213357817287981,
+            "end_ns": 1796213357937617694
+          },
+          {
+            "start_ns": 1796213358389405328,
+            "end_ns": 1796213358509770868
+          },
+          {
+            "start_ns": 1796213358991397211,
+            "end_ns": 1796213359111673880
+          },
+          {
+            "start_ns": 1796213359632417203,
+            "end_ns": 1796213359752738118
+          },
+          {
+            "start_ns": 1796213360234988140,
+            "end_ns": 1796213360355251211
+          },
+          {
+            "start_ns": 1796213360992814733,
+            "end_ns": 1796213361113069305
+          },
+          {
+            "start_ns": 1796213361594806905,
+            "end_ns": 1796213361715169164
+          },
+          {
+            "start_ns": 1796213362367994578,
+            "end_ns": 1796213362488323262
+          },
+          {
+            "start_ns": 1796213363057439506,
+            "end_ns": 1796213363177705874
+          },
+          {
+            "start_ns": 1796213363578751450,
+            "end_ns": 1796213363699009381
+          },
+          {
+            "start_ns": 1796213364021058205,
+            "end_ns": 1796213364141365786
+          },
+          {
+            "start_ns": 1796213364793341009,
+            "end_ns": 1796213364913705197
+          },
+          {
+            "start_ns": 1796213365351322813,
+            "end_ns": 1796213365471655495
+          },
+          {
+            "start_ns": 1796213365981104871,
+            "end_ns": 1796213366101328147
+          },
+          {
+            "start_ns": 1796213366457885038,
+            "end_ns": 1796213366578173414
+          },
+          {
+            "start_ns": 1796213366945414523,
+            "end_ns": 1796213367065659727
+          },
+          {
+            "start_ns": 1796213367615193623,
+            "end_ns": 1796213367735491818
+          },
+          {
+            "start_ns": 1796213368401228794,
+            "end_ns": 1796213368521527802
+          },
+          {
+            "start_ns": 1796213368830969811,
+            "end_ns": 1796213368951189507
+          },
+          {
+            "start_ns": 1796213369303364132,
+            "end_ns": 1796213369423669366
+          },
+          {
+            "start_ns": 1796213369842814979,
+            "end_ns": 1796213369963182930
+          },
+          {
+            "start_ns": 1796213370398058727,
+            "end_ns": 1796213370518360430
+          },
+          {
+            "start_ns": 1796213371034106077,
+            "end_ns": 1796213371154347322
+          },
+          {
+            "start_ns": 1796213371626457881,
+            "end_ns": 1796213371746783541
+          },
+          {
+            "start_ns": 1796213372207504806,
+            "end_ns": 1796213372327786722
+          }
+        ]
+      },
+      "expected_hypotheses": [
+        "slave_ptp_app",
+        "slave_host"
+      ],
+      "start_offset_s": 20.220261,
+      "end_offset_s": 34.730759,
+      "duration_s": 14.510499,
+      "start_utc": "2026-12-02T12:09:17.817287981Z",
+      "end_utc": "2026-12-02T12:09:32.327786722Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "slave_ptp_app"
+    ],
+    "acceptable": [
+      "slave_host"
+    ],
+    "affected_streams": [
+      "a67f2a.fffe.f4f53e-1"
+    ],
+    "unaffected_streams": [
+      "92c4df.fffe.7b0cdb-1",
+      "7a3a1b.fffe.a06bf3-1",
+      "3a1f2c.fffe.0c7191-1"
+    ],
+    "signature": "capture on the bridge (mirror-like): 1 master + 3 slave sessions must be separated; only slave2 shows Delay_Req transmission gaps; at a mirror app vs host cannot be told apart",
+    "notes": ""
+  },
+  "observations": [],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1098",
+    "python": "3.13.18",
+    "seed": "20261202",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)"
+  },
+  "pcap": {
+    "file": "mirror_multi_slave.pcap",
+    "sha256": "da7deaa7716469bfbce34a6ae42f526ee7b40b8e4245854c1890d77d71e02992",
+    "frames": 7949,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796213337597027342,
+    "last_ns": 1796213397566135888,
+    "first_utc": "2026-12-02T12:08:57.597027342Z",
+    "duration_s": 59.969109
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "7949 PTP / 7949 frames; {'ANNOUNCE': 479, 'DELAY_REQ': 2778, 'DELAY_RESP': 2778, 'FOLLOW_UP': 957, 'SYNC': 957}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 7949} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "1 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.644 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 4.129 ms at +18.854 s (frame 2590) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      },
+      {
+        "name": "crosscheck.tshark",
+        "passed": true,
+        "detail": "tshark ptp frames 7949, lab parser 7949"
+      },
+      {
+        "name": "e1.dreq_tx_gaps",
+        "passed": true,
+        "detail": "slave2 Delay_Req gaps > 2T (125.0 ms): inside 22, outside 0; max inside 232.1 ms vs outside 125.4 ms"
+      },
+      {
+        "name": "e1.rx_ok.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max inside 2.095 ms \u2264 12.386 (outside max 4.129)"
+      },
+      {
+        "name": "e1.unaffected.slave1",
+        "passed": true,
+        "detail": "slave1 Delay_Req max gap inside 125.2 ms \u2264 131.5"
+      },
+      {
+        "name": "e1.unaffected.slave3",
+        "passed": true,
+        "detail": "slave3 Delay_Req max gap inside 123.6 ms \u2264 131.1"
+      }
+    ]
+  }
+}
