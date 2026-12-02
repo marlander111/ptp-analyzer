@@ -1,3 +1,5 @@
+[![CI](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml)
+
 ## PTP Analyzer  
 
 **Tool providing complex reports with analysis of PTPv2 over Ethernet signal from pcap files**
