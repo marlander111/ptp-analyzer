@@ -1,139 +1,203 @@
 [![CI](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml)
 
-## PTP Analyzer  
+# PTP Analyzer
 
-**Tool providing complex reports with analysis of PTPv2 over Ethernet signal from pcap files**
+Offline diagnostics of PTP (IEEE 1588v2) synchronisation from packet captures. You give it a pcap taken
+with `tcpdump` on a slave or on a switch mirror port; it tells you whether the PTP traffic is healthy and,
+when it is not, **where, when and for how long** something went wrong: at the time source, in the network,
+or on the slave itself (for example a slave whose CPU is starved by non-real-time applications).
 
-_See examples below or in examples directory_
+> **Status (December 2026).** The tool is being rewritten as **v2**: own PTP decoder, no runtime
+> dependencies, Linux and Windows, episode detection and fault-location hypotheses. Until v2 reaches
+> feature parity, the **v1 application in this repository remains the one to use** and keeps working
+> exactly as before. Progress is tracked by the milestones below; CI runs on every change.
 
-Analysis provide:
-1. Checking amount of particular PTP packet type
-2. Announce data change within pcap file
-3. MAC addresses and Clock ID consistency
-4. Consistency in PTP message sequence ID increasing
-5. Detection and check of message rate errors
-6. Providing statistics of intervals and rates
-7. Checking PTP messages not in sequence (one-step-mode)
-8. Providing statistics of intervals between PTP message exchanges
-9. Timestamp to capture time consistency histogram 
+## Contents
 
-The `PTPv2` layer is automatically bound to the Ethernet layer based on its `type` field (`0x88F7`).
-Tested with tcpdump pcaps from ordinaryclock one-step mode.
-Should handle two-step and transparentclocks tcpdumps as well.
-Should work under Windows and Linux
+- [Using v1 today](#using-v1-today)
+- [Known limitations of v1](#known-limitations-of-v1)
+- [v2: what is coming](#v2-what-is-coming)
+- [Development](#development)
+- [Test corpus](#test-corpus)
+- [Repository layout](#repository-layout)
+- [License and credits](#license-and-credits)
 
-## Motivation
-I needed a script to quickly analyse pcaps from several ports (ordinary clock) from tcpdump running for 1-2 minutes for some time.
-This need turned out into this script/app, and grew along with my analysis so architecture might be not as noble as might be. 
-However, after all works perfect for finding issues between master clock and boundry clock in terms of timing or queue stuck.
+## Using v1 today
 
-## Requirements
-Python 3.7+ `scapy[basic]`, and `matplotlib`
+### What it checks
 
-## Setup
+1. Number of PTP messages of each type
+2. Announce field changes during the capture
+3. Consistency of MAC addresses and clock identities
+4. Continuity of `sequenceId` per message type
+5. Message rate errors
+6. Statistics of intervals and rates
+7. Matching of message exchanges (Sync / Follow_Up / Delay_Req / Delay_Resp)
+8. Statistics of intervals between exchanges
+9. Consistency of PTP timestamps against capture time (histogram)
+
+### Requirements and installation
+
+Python 3 with `scapy` and `matplotlib` (last checked with Python 3.12, scapy 2.8).
+
 ```
-git clone https://github.com/marcinszeremeta94/ptp-analyzer.git
+git clone https://github.com/marlander111/ptp-analyzer.git
 cd ptp-analyzer
 pip install -r requirements.txt
-chmod u+x PtpAnalyzer.py
 ```
 
-## Quick Start
+### Usage
+
 ```
-python PtpAnalyzer.py ../my_pcaps/eth2_ptp.pcap
-./PtpAnalyzer.py eth2_ptp.pcap --verbose --no-prints
-./PtpAnalyzer.py eth2_ptp.pcap -v --no-prints --no-plots
+python PtpAnalyzer.py FILE [options]
 ```
 
-## Usage
-Application accepts pcap files eg. got as result as work of `tcpdump -i eth0 -w ptp.pcap ether proto 0x88F7`
+Capture example: `tcpdump -i eth0 -w ptp.pcap ether proto 0x88F7`
 
-PtpAnalyzer.py script file can be run as python script or simply ./ from shell
+| Option | Effect |
+|---|---|
+| `-v`, `--verbose` | More detail: every warning and every offending frame |
+| `-l`, `--no-logs` | Do not write the report file |
+| `-p`, `--no-prints` | Do not print the report to the console |
+| `-t`, `--no-plots` | Do not create the timing histogram (PNG) |
+| `--full` | All analyses (default) |
+| `--announce`, `--ports`, `--sequenceId`, `--timing`, `--match` | Run only the selected analyses (they add up) |
+| `-h`, `--help` | Help |
+
+`FILE` must be the first argument. Reports are written to `reports/<capture name>.log` (and `.png`) inside
+the application directory; **existing reports are overwritten**. The path is printed at the end of the run.
+
+### Example output
+
+From `python PtpAnalyzer.py example/ptp_example.pcap -t` (excerpt):
+
 ```
-python PtpAnalyzer.py [FILENAME] [options]
-./PtpAnalyzer.py [FILENAME] [options]
+[INF] PTP Filtered Messages:
+	Announce: 0,
+	Sync: 48,
+	Follow-up: 48,
+	Delay Request: 6,
+	Delay Response: 6,
+	Delay Response Follow-up:6
+	PTP Messages Total: 114
+[INF] PTP Clock ID and MAC addresses: [OK]
+[INF] Sync msg sequenceId: [OK]
+[INF] Follow-up msg sequenceId: [OK]
+[INF] Detected Rate: 8 messages per second of Sync
 ```
-_example_
+
+Full reports for the example capture are in [`example/`](example/).
+
+## Known limitations of v1
+
+These were confirmed by an audit and are the reason for the rewrite. Keep them in mind when reading v1
+reports:
+
+- **PTP over Ethernet (L2) only.** PTP over UDP (IPv4/IPv6) is not decoded; Linux cooked captures
+  (`tcpdump -i any`) are not supported.
+- **One master and one slave per capture.** Captures from mirror ports with several masters or slaves
+  produce false inconsistencies.
+- **Frames without Ethernet padding are skipped silently**, which includes VLAN-tagged frames and frames
+  captured on the sending host.
+- **Intervals of one second or longer** (for example Announce in the IEEE 1588 default profile) break the
+  timing analysis, and some Announce values (`timeSource` 0x40, `clockAccuracy` 0x22) crash it.
+- Peer-delay messages (Pdelay) are reported as Delay_Req / Delay_Resp, and exchanges are matched by
+  arrival order instead of `sequenceId`.
+- The exit code is always 0, also on errors.
+
+## v2: what is coming
+
+v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-node telecom networks needs:
+
+- **Protocol coverage:** PTPv2 and v2.1 over Ethernet, VLAN/QinQ, UDP over IPv4/IPv6; pcap and pcapng
+  (format detected from content, not the file extension); profiles G.8275.1, G.8275.2, IEEE 1588 default
+  (E2E/P2P) and gPTP.
+- **Many streams:** every master and slave port, domain and transport is analysed separately, so
+  mirror-port captures work.
+- **Three levels of analysis:** PTP timestamps (health of the time source), relations between messages
+  (sequence, two-step, delay exchanges, slave transmit rate), and PTP time against capture time (queuing
+  in the network or an overloaded host).
+- **Episodes instead of averages:** a problem lasting 1 % of the capture is reported as an episode with
+  start, end, duration and frame numbers, ready to be correlated with external logs.
+- **Fault-location hypotheses** with evidence: source, forward path, reverse path, overloaded master,
+  slave PTP application, slave host, capture artefact. The `--capture-point slave|mirror` option tells the
+  tool where the capture was taken.
+- **Reports** as text and versioned JSON, meaningful exit codes, no third-party packages at runtime.
+
+| Increment | Scope | State |
+|---|---|---|
+| P1 | Package skeleton, CI, test corpus, test builders | done |
+| P2 | pcap/pcapng reader, PTP decoder, message inventory | next |
+| P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges) | planned |
+| P4 | Capture-time analysis, episodes, fault-location hypotheses | planned |
+| P5 | Text and JSON reports, full command line | planned |
+| P6 | Release 2.0.0, removal of v1 | planned |
+
+The v2 command (`ptp-analyzer`) is installed by the package but currently only reports its version.
+
+## Development
+
+Requirements: Python 3.12 or newer. v2 has no runtime dependencies; development tools come with the
+`dev` extra.
+
 ```
-python PtpAnalyzer.py eth2_ptp.pcap
-./PtpAnalyzer.py eth2_ptp.pcap
-./PtpAnalyzer.py eth2_ptp.pcap -v --no-prints
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+pre-commit install                   # optional: run the checks before every commit
 ```
- report location is printed when analysis is done.
 
-Argument [FILENAME] is mandatory. Pcap file is dispatched by scapy,
-which does not accept tcpdumps taken from all interfaces (Linux cooked capture).
-All other options are, well optional and not required. Default arguments are marked
-as DEFAULT in argument list below. Order of options does not matter, however
-if more than one option impact the same functionality last one is taken.
-Analysis depth arguments adds up.
-Analysis reports are stored in <Ptp Analyser Path>/reports/ as .log files 
-named same as provided pcap file same as plots with .png extention. 
-**If file exist will be overwritten!**
+Checks (the same as in CI):
 
-        OPTIONS:
-        -v or --verbose - More logging and printing, all warnings and wrong frames appear time
-        -l or --no-logs - Turns off creating report file
-        -p or --no-prints - Turns off printing logs to console
-        -t or --no-plots - Turns off timings histogram png file creation
-        --full - Analysis Depth - all available analysis - DEFAULT
-        --announce - Analysis Depth - announce PTP messages check
-        --ports - Analysis Depth - MAC and Clock ID check
-        --sequenceId - Analysis Depth - PTP message sequence ID check
-        --timing - Analysis Depth - Message rate and interval check with statistics
-        --match - Analysis Depth - One step mesage exchange check with statistics
-        -h or --help - Print help
- 
-## Plot and Report Preview
- 
- **Plots**
-![image](https://user-images.githubusercontent.com/69167289/166838130-5283f556-3f8c-4fc8-9aa6-31725d858f1d.png)
-Seems ok
- 
-![image](https://user-images.githubusercontent.com/69167289/166838230-4450e1bd-7250-4fee-9ee5-b738b0fdfbd1.png)
-Here are some issues in ordinary clock queue
- 
-![image](https://user-images.githubusercontent.com/69167289/166838320-123582b3-e812-49b6-bf5c-fccc6006605e.png)
-two-step, no announce - acceptable
- 
- **Reports**
-![image](https://user-images.githubusercontent.com/69167289/166838495-7188c6c5-78c5-4898-820c-7ea5f1a43e96.png)
-Initial Check
- 
-![image](https://user-images.githubusercontent.com/69167289/166838577-beaf4e92-16fd-4624-8615-2228ed933ca1.png)
-Announce
- 
-![image](https://user-images.githubusercontent.com/69167289/166838628-ccbba11c-8efa-424e-a4ca-c5fc99eb2418.png)
-Sequence OK
- 
-![image](https://user-images.githubusercontent.com/69167289/166838712-afe32f3f-1515-4ff7-b489-608d14259e8b.png)
-Timings and rates OK - two-step so timestamps in followups, no announce
- 
-![image](https://user-images.githubusercontent.com/69167289/166838861-7cdc1e5b-b07c-4532-8185-f0c63da539ce.png)
-PTP msg exhange OK - verbose
- 
-![image](https://user-images.githubusercontent.com/69167289/166838947-f9e79e46-9871-41df-b97b-d842926ffe68.png)
-PTP exchange, at the begining of pcap no Delay_Req - Resp - verbose - OK
- 
-![image](https://user-images.githubusercontent.com/69167289/166839119-21a3a9f0-f550-4d22-b223-426adb0306fc.png)
-Some slight issues with message rates
- 
-![image](https://user-images.githubusercontent.com/69167289/166839332-edd6e36f-79e7-4a58-a871-93a16e924dad.png)
-Issues with sequence number
+```
+ruff check .
+ruff format --check .
+mypy
+pytest --cov
+```
 
-![image](https://user-images.githubusercontent.com/69167289/166839249-6288d99f-6436-4edf-8210-6d32516d405c.png)
-Some wierd things in pcap detected as well
- 
-![image](https://user-images.githubusercontent.com/69167289/166839354-7b918e86-f2e9-422a-905c-1fdbcdbacfe7.png)
-No PTP in pcap
- 
-## Issues
-Sometimes matplotlib has some issues seting logarithmic scale with big inconsistencies
- 
-## External code use
-PTP frames extraction in mptp/PtpPackets is extension of layers and fields files of:
-[scapy-gptp](https://github.com/weinshec/scapy-gptp) repository
-by Christoph Weinsheimer 
+- `mypy` runs in `--strict` mode; coverage of `ptp_analyzer` must stay at or above 90 %.
+- Tests are split into `tests/unit`, `tests/integration` and `tests/e2e`. Tests that compare against
+  `tshark` run only where it is installed.
+- CI runs on Ubuntu and Windows with Python 3.15 for every push to `main` and every pull request.
+- Changes go to `main` through pull requests.
 
- ## Anyway
- I hope it may be useful for someone :)
+## Test corpus
+
+v2 is tested against captures of real PTP traffic, not only against synthetic data:
+
+- `tests/data/lab/`: 14 scenarios recorded from **linuxptp (ptp4l)** in Linux network namespaces, each
+  with a ground-truth JSON describing injected faults and their time windows: healthy G.8275.1, frozen or
+  CPU-starved slave, slave receive stalls, forward and reverse path congestion, grandmaster degradation
+  and change, sequence loss, mirror port with three slaves, UDP over IPv4/IPv6, G.8275.2 unicast, gPTP.
+- `tests/data/public/`: reference captures from the tcpdump test suite (with expected decodes) and the v1
+  example; sources, licences and checksums in [`SOURCES.md`](tests/data/public/SOURCES.md).
+- `tests/builders/`: a test-only encoder and capture writer producing edge cases (VLAN stacks, IPv6
+  extension headers, Linux cooked captures, pcapng with several interfaces, truncated files, reserved
+  values).
+
+The corpus can be regenerated and verified with the tools in [`tools/lab/`](tools/lab/README.md):
+
+```
+sudo python3 tools/lab/generate.py --out tests/data/lab        # Linux, root, linuxptp, tcpdump
+python3 tools/lab/verify.py tests/data/lab                      # any system
+```
+
+## Repository layout
+
+```
+src/ptp_analyzer/     v2 package (in development)
+tests/                v2 tests, test builders and test data
+tools/lab/            generator and verifier of the lab corpus
+PtpAnalyzer.py        v1 entry point
+mptp/ cmdapp/ appcommon/ config.json requirements.txt   v1 application
+example/ reports/     v1 example capture and reports
+```
+
+## License and credits
+
+GPL-3.0, see [`LICENSE`](LICENSE).
+
+The v1 PTP frame definitions in `mptp/PtpPackets` extend the layer and field files of
+[scapy-gptp](https://github.com/weinshec/scapy-gptp) by Christoph Weinsheimer. v2 does not use that code
+or scapy.
