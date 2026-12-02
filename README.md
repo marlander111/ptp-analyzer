@@ -1,4 +1,4 @@
-[![CI](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml)
+[![CI](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/marlander111/ptp-analyzer/actions/workflows/ci.yml?query=branch%3Amain)
 
 # PTP Analyzer
 
