@@ -209,17 +209,20 @@ class Verifier:
         tshark = shutil.which("tshark")
         if tshark is None:
             return
+        # One output line per frame; PTP frames carry a messageType. No display filter (-Y): it
+        # silently matched nothing on GitHub's Ubuntu runners while field output worked.
         result = subprocess.run(
-            [tshark, "-n", "-r", str(self.cap.path), "-Y", "ptp", "-T", "fields", "-e", "frame.number"],
+            [tshark, "-n", "-r", str(self.cap.path), "-T", "fields", "-e", "ptp.v2.messagetype"],
             capture_output=True,
             text=True,
             check=False,
         )
-        count = len([line for line in result.stdout.splitlines() if line.strip()])
+        count = sum(1 for line in result.stdout.splitlines() if line.strip())
+        problem = f"; tshark exit {result.returncode}: {result.stderr.strip()[:200]}" if result.returncode else ""
         self.report.add(
             "crosscheck.tshark",
-            count == len(self.cap.messages),
-            f"tshark ptp frames {count}, lab parser {len(self.cap.messages)}",
+            count == len(self.cap.messages) and not result.returncode,
+            f"tshark ptp frames {count}, lab parser {len(self.cap.messages)}{problem}",
         )
 
     # -- event checks -------------------------------------------------------------------
