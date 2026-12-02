@@ -209,14 +209,16 @@ class Verifier:
         tshark = shutil.which("tshark")
         if tshark is None:
             return
-        # One output line per frame; PTP frames carry a messageType. No display filter (-Y): it
-        # silently matched nothing on GitHub's Ubuntu runners while field output worked.
-        result = subprocess.run(
-            [tshark, "-n", "-r", str(self.cap.path), "-T", "fields", "-e", "ptp.v2.messagetype"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        # One output line per frame; PTP frames carry a messageType. The capture is fed on stdin:
+        # on GitHub's Ubuntu runners tshark may not open files under the workspace (AppArmor).
+        with self.cap.path.open("rb") as capture_file:
+            result = subprocess.run(
+                [tshark, "-n", "-r", "-", "-T", "fields", "-e", "ptp.v2.messagetype"],
+                stdin=capture_file,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
         count = sum(1 for line in result.stdout.splitlines() if line.strip())
         problem = f"; tshark exit {result.returncode}: {result.stderr.strip()[:200]}" if result.returncode else ""
         self.report.add(
