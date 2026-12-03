@@ -1,0 +1,35 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   two_masters_three_slaves.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+Period    2026-11-30T00:53:20.000012000Z -> 2026-11-30T00:53:24.974005120Z (4.974 s)
+Frames    844 total, 844 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domain 24): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00
+
+Messages ----------------------------------------------------------------------
+  Announce 80, Sync 160, Follow_Up 160, Delay_Req 222, Delay_Resp 222
+
+Domain 24: 2 masters, 3 slaves ------------------------------------------------
+  master      001b19.fffe.000001-1  00:1b:19:00:00:01
+              GM 001b19.fffe.000001, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                   40    8.0/s  log -3
+              Sync                       80   16.0/s  log -4  two-step
+              Follow_Up                  80   16.0/s  log -4
+              Delay_Resp                151   30.2/s  log -4  to 2 slaves
+  master      001b19.fffe.000002-1  00:1b:19:00:00:02
+              GM 001b19.fffe.000002, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                   40    8.0/s  log -3
+              Sync                       80   16.0/s  log -4  two-step
+              Follow_Up                  80   16.0/s  log -4
+              Delay_Resp                 71   14.3/s  log -4  to 1 slave
+  slave       020000.fffe.000011-1  02:00:00:00:00:11  -> master 001b19.fffe.000001-1
+              Delay_Req                  79   15.7/s  logMinDelayReqInterval -4 (from Delay_Resp)  79 answered
+  slave       020000.fffe.000012-1  02:00:00:00:00:12  -> master 001b19.fffe.000001-1
+              Delay_Req                  72   14.4/s  logMinDelayReqInterval -4 (from Delay_Resp)  72 answered
+  slave       020000.fffe.000013-1  02:00:00:00:00:13  -> master 001b19.fffe.000002-1
+              Delay_Req                  71   14.3/s  logMinDelayReqInterval -4 (from Delay_Resp)  71 answered
+
+Findings ----------------------------------------------------------------------
+  none
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

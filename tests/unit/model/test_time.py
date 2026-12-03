@@ -28,3 +28,12 @@ def test_format_utc_keeps_nanoseconds(timestamp: int, expected: str) -> None:
 )
 def test_offset_seconds_is_exact_and_signed(timestamp: int, origin: int, expected: str) -> None:
     assert offset_seconds(timestamp, origin) == expected
+
+
+def test_fits_int64() -> None:
+    from ptp_analyzer.model import fits_int64  # noqa: PLC0415
+
+    assert fits_int64((1 << 63) - 1)
+    assert fits_int64(-(1 << 63))
+    assert not fits_int64(1 << 63)
+    assert not fits_int64(-(1 << 63) - 1)
