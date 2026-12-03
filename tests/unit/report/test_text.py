@@ -95,8 +95,10 @@ def test_problems_and_frame_lists(tmp_path: Path) -> None:
 def test_control_characters_from_the_capture_are_neutralised(tmp_path: Path) -> None:
     builder = PcapngBuilder()
     builder.packet(builder.interface(name="eth0\x1b[31m\nfake line"), 1, b"\x00" * 20)
-    path = write(tmp_path, builder.to_bytes(), "evil\x07.pcapng")
-    text = render(path, Verbosity.VERBOSE)
+    path = write(tmp_path, builder.to_bytes(), "evil.pcapng")
+    run = run_analysis(path, AnalysisOptions())
+    # Windows forbids control characters in file names, so the hostile name arrives as the display path.
+    text = TextReport(run, display_path="evil\x07.pcapng", verbosity=Verbosity.VERBOSE, fail_on=Severity.ERROR).render()
     assert "\x1b" not in text
     assert "\x07" not in text
     assert "eth0\\x1b[31m\\nfake line" in text
