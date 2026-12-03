@@ -127,13 +127,30 @@ v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-nod
 | Increment | Scope | State |
 |---|---|---|
 | P1 | Package skeleton, CI, test corpus, test builders | done |
-| P2 | pcap/pcapng reader, PTP decoder, message inventory | next |
-| P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges) | planned |
+| P2 | pcap/pcapng reader, PTP decoder, message inventory | done |
+| P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges) | next |
 | P4 | Capture-time analysis, episodes, fault-location hypotheses | planned |
 | P5 | Text and JSON reports, full command line | planned |
 | P6 | Release 2.0.0, removal of v1 | planned |
 
-The v2 command (`ptp-analyzer`) is installed by the package but currently only reports its version.
+### Trying v2 (inventory)
+
+The v2 command reads pcap and pcapng (Ethernet, Linux cooked v1/v2, VLAN/QinQ, PTP over L2 and UDP over
+IPv4/IPv6) and prints what the capture contains: every master, slave and peer-delay port per domain, the
+grandmaster, message counts and rates, the assumed profile with its reasons, and every frame that could not
+be analysed together with the reason. Protocol checks arrive in P3.
+
+```
+pip install -e .
+ptp-analyzer capture.pcapng              # inventory and findings
+ptp-analyzer capture.pcap -v             # plus streams, interfaces, Announce history, all evidence frames
+ptp-analyzer capture.pcap -q             # warnings, errors and the result only
+ptp-analyzer --help
+```
+
+Exit codes: 0 no findings at or above `--fail-on` (default `error`), 1 findings, 2 usage error or unreadable
+input, 3 internal error. A damaged capture is analysed up to the damage and reported. Finding codes are
+listed in [`docs/findings.md`](docs/findings.md).
 
 ## Development
 
@@ -156,7 +173,9 @@ mypy
 pytest --cov
 ```
 
-- `mypy` runs in `--strict` mode; coverage of `ptp_analyzer` must stay at or above 90 %.
+- `mypy` runs in `--strict` mode; coverage of `ptp_analyzer` must stay at or above 90 %, and at or above
+  95 % (branches) for `capture/` and `codec/`.
+- `python -m tests.benchmark` measures throughput and memory against the targets (informational job in CI).
 - Tests are split into `tests/unit`, `tests/integration` and `tests/e2e`. Tests that compare against
   `tshark` run only where it is installed.
 - CI runs on Ubuntu and Windows with Python 3.15 for every push to `main` and every pull request.
@@ -187,6 +206,7 @@ python3 tools/lab/verify.py tests/data/lab                      # any system
 
 ```
 src/ptp_analyzer/     v2 package (in development)
+docs/                 v2 reference documents (finding codes)
 tests/                v2 tests, test builders and test data
 tools/lab/            generator and verifier of the lab corpus
 PtpAnalyzer.py        v1 entry point

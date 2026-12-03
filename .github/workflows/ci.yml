@@ -52,3 +52,26 @@ jobs:
 
       - name: Test
         run: pytest --cov --cov-report=term --cov-report=xml
+
+      - name: Coverage of capture and codec (branches, >= 95 %)
+        run: coverage report --include="*/ptp_analyzer/capture/*,*/ptp_analyzer/codec/*" --fail-under=95
+
+  benchmark:
+    name: benchmark (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+          cache: pip
+
+      - name: Install package
+        run: python -m pip install -e ".[dev]"
+
+      - name: Benchmark (design §8 targets, 1 M frames)
+        run: python -m tests.benchmark --frames 1000000

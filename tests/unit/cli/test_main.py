@@ -1,10 +1,31 @@
+"""``ptp-analyzer`` command: options, exit codes, input errors and the last-resort error guard."""
+
+import importlib
+import io
 import runpy
 import sys
+from pathlib import Path
 
 import pytest
 
 from ptp_analyzer import __version__
 from ptp_analyzer.cli import ExitCode, build_parser, main
+from tests.builders import cases
+from tests.builders.capture_files import Record, pcap_bytes
+from tests.helpers import write
+
+cli_module = importlib.import_module("ptp_analyzer.cli.main")  # the package re-exports main(), shadowing the module
+
+
+@pytest.fixture
+def healthy(tmp_path: Path) -> Path:
+    case = cases.two_masters_three_slaves()
+    return write(tmp_path, case.content, "healthy.pcap")
+
+
+@pytest.fixture
+def no_ptp(tmp_path: Path) -> Path:
+    return write(tmp_path, pcap_bytes([Record(1, b"\x00" * 60)], linktype=127), "wifi.pcap")
 
 
 def test_exit_codes_are_stable_api() -> None:
@@ -16,9 +37,12 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out.strip() == f"ptp-analyzer {__version__}"
 
 
-def test_help_is_success(capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_lists_analyzers_and_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == ExitCode.OK
-    assert "usage: ptp-analyzer" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "usage: ptp-analyzer" in out
+    assert "inventory   Inventory" in out
+    assert "2  usage error or unreadable input" in out
 
 
 def test_no_arguments_prints_help_and_signals_usage(capsys: pytest.CaptureFixture[str]) -> None:
@@ -26,10 +50,119 @@ def test_no_arguments_prints_help_and_signals_usage(capsys: pytest.CaptureFixtur
     assert "usage: ptp-analyzer" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [["--bogus"], ["capture.pcap"]])
-def test_unknown_arguments_are_usage_errors(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+def test_analysis_of_a_healthy_capture(healthy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main([str(healthy)]) == ExitCode.OK
+    out = capsys.readouterr().out
+    assert "Domain 24: 2 masters, 3 slaves" in out
+    assert out.rstrip().endswith("(exit 0)")
+
+
+def test_options_after_and_before_the_file(healthy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["-q", "--only", "inventory", str(healthy), "--fail-on", "warning"]) == ExitCode.OK
+    assert capsys.readouterr().out == "Result    OK - no findings at or above 'warning' (exit 0)\n"
+
+
+def test_verbose(healthy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main([str(healthy), "-v"]) == ExitCode.OK
+    assert "seq " in capsys.readouterr().out
+
+
+def test_findings_at_threshold_give_exit_one(no_ptp: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main([str(no_ptp)]) == ExitCode.PROBLEMS
+    assert "NO_PTP_TRAFFIC" in capsys.readouterr().out
+
+
+def test_warning_threshold(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write(tmp_path, cases.truncated_file().content, "t.pcap")
+    assert main([str(path)]) == ExitCode.OK
+    assert main([str(path), "--fail-on", "warning"]) == ExitCode.PROBLEMS
+    capsys.readouterr()
+
+
+def test_custom_udp_ports_and_block_size(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write(tmp_path, cases.udp_ipv4().content, "u.pcap")
+    assert main([str(path), "--udp-ports", "3319,3320", "-q"]) == ExitCode.PROBLEMS
+    assert main([str(path), "--max-block-size", "1k", "-q"]) == ExitCode.OK
+    assert main([str(path), "--max-block-size", "1M", "-q"]) == ExitCode.OK
+    assert main([str(path), "--max-block-size", "65536", "-q"]) == ExitCode.OK
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--bogus"], "the following arguments are required: FILE"),
+        (["x.pcap", "--bogus"], "unrecognized arguments: --bogus"),
+        (["x.pcap", "--only", "timing"], "unknown analyzer timing (choose from inventory)"),
+        (["x.pcap", "--skip", "inventory"], "the analyzer selection is empty"),
+        (["x.pcap", "--only", ","], "expected a comma-separated list"),
+        (["x.pcap", "--udp-ports", "0"], "ports must be in 1-65535"),
+        (["x.pcap", "--udp-ports", "a,b"], "invalid port list 'a,b'"),
+        (["x.pcap", "--max-block-size", "lots"], "invalid size 'lots'"),
+        (["x.pcap", "--max-block-size", "10"], "size must be at least 64 bytes"),
+        (["x.pcap", "--fail-on", "info"], "invalid choice: 'info'"),
+        (["x.pcap", "-q", "-v"], "not allowed with argument"),
+    ],
+)
+def test_usage_errors(argv: list[str], message: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(argv) == ExitCode.USAGE
-    assert "error: unrecognized arguments" in capsys.readouterr().err
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "message"),
+    [
+        ("missing.pcap", None, "cannot open '{path}': no such file"),
+        ("notes.txt", b"# notes\n", "'{path}' is not a pcap or pcapng file"),
+        ("empty.pcap", b"", "'{path}' is empty"),
+    ],
+)
+def test_input_errors(
+    tmp_path: Path, name: str, content: bytes | None, message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / name
+    if content is not None:
+        path.write_bytes(content)
+    assert main([str(path)]) == ExitCode.USAGE
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith(f"ptp-analyzer: error: {message.format(path=path)}")
+
+
+def test_internal_error_is_reported_without_traceback(
+    healthy: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def explode(*_args: object) -> None:
+        raise ZeroDivisionError("boom")
+
+    monkeypatch.setattr(cli_module, "run_analysis", explode)
+    assert main([str(healthy)]) == ExitCode.INTERNAL
+    err = capsys.readouterr().err
+    assert err.startswith("ptp-analyzer: internal error: ZeroDivisionError: boom\n")
+    assert "Traceback" not in err
+
+
+def test_interrupt(healthy: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def interrupt(*_args: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli_module, "run_analysis", interrupt)
+    assert main([str(healthy)]) == ExitCode.INTERNAL
+    assert capsys.readouterr().err == "ptp-analyzer: interrupted\n"
+
+
+def test_run_writes_to_given_streams(healthy: Path) -> None:
+    out, err = io.StringIO(), io.StringIO()
+    assert cli_module.run([str(healthy), "-q"], out, err) == ExitCode.OK
+    assert out.getvalue().startswith("Result    OK")
+    assert err.getvalue() == ""
+
+
+def test_streams_without_reconfigure(healthy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", out)
+    assert main([str(healthy), "-q"]) == ExitCode.OK
+    assert "Result" in out.getvalue()
 
 
 def test_main_reads_sys_argv(monkeypatch: pytest.MonkeyPatch) -> None:

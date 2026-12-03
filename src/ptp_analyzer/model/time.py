@@ -8,6 +8,14 @@ type TimestampNs = int
 """Nanoseconds since 1970-01-01T00:00:00Z (capture clock or PTP timescale, as documented by the user)."""
 
 NS_PER_SECOND = 1_000_000_000
+INT64_MIN = -(1 << 63)
+INT64_MAX = (1 << 63) - 1
+
+
+def fits_int64(value: int) -> bool:
+    """Whether a nanosecond value is representable (1677-09-21 .. 2262-04-11 as a Unix time)."""
+    return INT64_MIN <= value <= INT64_MAX
+
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
 

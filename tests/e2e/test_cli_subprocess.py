@@ -29,7 +29,11 @@ def run(*argv: str, env: dict[str, str] | None = None) -> subprocess.CompletedPr
     [
         (["--version"], 0, f"ptp-analyzer {__version__}"),
         ([], 2, "usage: ptp-analyzer"),
-        (["--bogus"], 2, "unrecognized arguments: --bogus"),
+        (["x.pcap", "--bogus"], 2, "unrecognized arguments: --bogus"),
+        (["missing.pcap"], 2, "ptp-analyzer: error: cannot open 'missing.pcap': no such file"),
+        (["README.md"], 2, "is not a pcap or pcapng file"),
+        (["tests/data/lab/healthy.pcap", "-q"], 0, "Result    OK"),
+        (["tests/data/lab/udp_e2e.pcap", "--udp-ports", "3319", "-q"], 1, "NO_PTP_TRAFFIC"),
     ],
 )
 def test_python_m(argv: list[str], code: int, needle: str) -> None:
@@ -52,3 +56,11 @@ def test_lab_verify_survives_legacy_code_page() -> None:
     result = run(sys.executable, str(LAB_TOOL_DIR / "verify.py"), str(LAB_DIR), "--scenario", "healthy", "-v", env=env)
     assert result.returncode == 0, result.stderr
     assert "1/1 scenarios passed" in result.stdout
+
+
+def test_report_survives_legacy_code_page() -> None:
+    env = {**os.environ, "PYTHONIOENCODING": "cp437", "PYTHONUTF8": "0"}
+    result = run(sys.executable, "-m", "ptp_analyzer", "tests/data/public/tcpdump/ptp.pcap", "-v", env=env)
+    assert result.returncode == 0, result.stderr
+    assert "resolution 1 " in result.stdout
+    assert "Traceback" not in result.stderr

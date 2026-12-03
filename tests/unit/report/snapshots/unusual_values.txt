@@ -1,0 +1,31 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   unusual_values.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+Period    2026-11-30T00:53:20.000000000Z -> 2026-11-30T00:53:21.000000000Z (1.000 s)
+Frames    5 total, 4 PTP, 1 not analysed
+Profile   g8275.1 (assumed for domain 24): L2 transport, domain 24 (profile default), destination 01:1b:19:00:00:00; but no delay-measurement messages seen
+
+Messages ----------------------------------------------------------------------
+  Announce 1, Sync 1, Follow_Up 1, reserved (0x5) 1
+
+Domain 24: 1 master -----------------------------------------------------------
+  master      001b19.fffe.000001-1  00:1b:19:00:00:01
+              GM 001b19.fffe.000001, clockClass 250 (reserved or profile-specific), accuracy reserved (0x55), timeSource reserved (0x77), steps 0, priority 128/128
+              Announce                    1           log -3
+              Sync                        1           log 0  two-step
+              Follow_Up                   1
+              reserved (0x5)              1           log 0
+
+Not analysed: 1 frame ---------------------------------------------------------
+        1  not PTPv2 (versionPTP != 2)                    frames 5
+
+Findings ----------------------------------------------------------------------
+  WARNING PTP_MESSAGE_TYPE_RESERVED  1 message of reserved (0x5) type
+          frames 4
+  WARNING PTP_TIMESTAMP_INVALID  1 message with an invalid timestamp (nanoseconds >= 1e9 or beyond 2262) in 001b19.fffe.000001-1 Follow_Up d24 L2
+          frames 2
+  INFO    PTP_VERSION_UNSUPPORTED  1 frame: not PTPv2 (versionPTP != 2)
+          frames 5
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)
