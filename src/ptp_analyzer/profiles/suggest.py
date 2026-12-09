@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from ptp_analyzer.capture.decap import Transport
 from ptp_analyzer.codec.enums import Flag, MessageType
 from ptp_analyzer.profiles.builtin import BUILTIN_PROFILES, DelayMechanism, Profile
+from ptp_analyzer.profiles.conformance import profile_conflicts
 from ptp_analyzer.streams.builder import StreamSet
 from ptp_analyzer.streams.store import format_address
 
@@ -39,11 +40,14 @@ class DomainEvidence:
 
 @dataclass(frozen=True, slots=True)
 class ProfileSuggestion:
+    """The profile used for one ``(domain, majorSdoId)``: suggested from traffic or ``forced`` by the user."""
+
     domain: int
     major_sdo_id: int
     profile: Profile
     reasons: tuple[str, ...]
     caveats: tuple[str, ...]
+    forced: bool = False
 
 
 def collect_evidence(streams: StreamSet) -> list[DomainEvidence]:
@@ -150,3 +154,27 @@ def suggest_profiles(streams: StreamSet) -> list[ProfileSuggestion]:
     """One suggestion per (domain, majorSdoId) that matches any built-in profile."""
     suggestions = (suggest_profile(evidence) for evidence in collect_evidence(streams))
     return [item for item in suggestions if item is not None]
+
+
+def resolve_profiles(streams: StreamSet, forced: Profile | None = None) -> list[ProfileSuggestion]:
+    """Profiles per ``(domain, majorSdoId)``: ``forced`` for every group if given, else the suggestions.
+
+    A forced profile is applied even where the traffic contradicts it; the contradictions become caveats
+    (and findings of the addressing check), so a misconfigured device can still be diagnosed.
+    """
+    if forced is None:
+        return suggest_profiles(streams)
+    resolved = []
+    for evidence in collect_evidence(streams):
+        conflicts = profile_conflicts(forced, streams, evidence.domain, evidence.major_sdo_id)
+        resolved.append(
+            ProfileSuggestion(
+                evidence.domain,
+                evidence.major_sdo_id,
+                forced,
+                ("selected by the user",),
+                tuple(conflict.message for conflict in conflicts),
+                forced=True,
+            )
+        )
+    return resolved

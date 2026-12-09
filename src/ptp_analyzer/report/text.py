@@ -1,4 +1,4 @@
-"""Plain-text console report (design §7.8). P2 renders the header, the inventory and the findings.
+"""Plain-text console report (design §7.8): header, inventory, per-session check results, findings, result.
 
 Output is ASCII apart from ``µ`` so it survives legacy Windows code pages; every string that comes
 from the capture passes through :func:`clean`.
@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from enum import IntEnum
 
 from ptp_analyzer import __version__
+from ptp_analyzer.analysis.checks import CheckResult, CheckStatus
 from ptp_analyzer.analysis.pipeline import AnalysisRun
 from ptp_analyzer.capture.records import CaptureInfo, linktype_name
 from ptp_analyzer.codec.enums import (
@@ -26,7 +27,7 @@ from ptp_analyzer.model.time import NS_PER_SECOND, format_utc
 from ptp_analyzer.profiles.suggest import ProfileSuggestion
 from ptp_analyzer.report.sanitize import clean
 from ptp_analyzer.streams.builder import FrameSample
-from ptp_analyzer.streams.sessions import PortActivity, Role, Topology
+from ptp_analyzer.streams.sessions import PortActivity, PortKey, Role, Topology
 from ptp_analyzer.streams.store import AnnounceState, Stream, format_address
 
 LABEL_WIDTH = 10
@@ -111,11 +112,12 @@ class TextReport:
 
     def render(self) -> str:
         if self._verbosity is Verbosity.QUIET:
-            return "\n".join([*self._findings(Severity.WARNING, header=False), self._result()]) + "\n"
+            lines = [*self._quiet_checks(), *self._findings(Severity.WARNING, header=False), self._result()]
+            return "\n".join(lines) + "\n"
         blocks = [self._header()]
         if "inventory" in self._run.results:
             blocks.extend([self._messages(), *self._domains(), self._not_analysed()])
-        blocks.extend([self._findings_block(), "=" * RULE_WIDTH + "\n" + self._result()])
+        blocks.extend([self._checks(), self._findings_block(), "=" * RULE_WIDTH + "\n" + self._result()])
         return "\n\n".join(block for block in blocks if block) + "\n"
 
     # -- header --------------------------------------------------------------------------
@@ -174,17 +176,23 @@ class TextReport:
         return lines
 
     def _profiles(self, suggestions: tuple[ProfileSuggestion, ...]) -> list[str]:
-        grouped: dict[str, list[ProfileSuggestion]] = {}
+        grouped: dict[tuple[str, bool], list[ProfileSuggestion]] = {}
         for item in suggestions:
-            grouped.setdefault(item.profile.name, []).append(item)
+            grouped.setdefault((item.profile.name, item.forced), []).append(item)
         lines = []
-        for name, items in grouped.items():
+        for (name, forced), items in grouped.items():
             domains = ", ".join(str(item.domain) for item in items)
-            reasons = list(dict.fromkeys(reason for item in items for reason in item.reasons))
             caveats = list(dict.fromkeys(caveat for item in items for caveat in item.caveats))
-            text = f"{name} (assumed for domain{'s' if len(items) > 1 else ''} {domains}): {', '.join(reasons)}"
-            if caveats:
-                text += f"; but {', '.join(caveats)}"
+            how = "forced" if forced else "assumed"
+            text = f"{clean(name)} ({how} for domain{'s' if len(items) > 1 else ''} {domains})"
+            if forced:
+                if caveats:
+                    text += f"; conflicts: {'; '.join(caveats)}"
+            else:
+                reasons = list(dict.fromkeys(reason for item in items for reason in item.reasons))
+                text += f": {', '.join(reasons)}"
+                if caveats:
+                    text += f"; but {', '.join(caveats)}"
             lines.append(_field("Profile", text))
         return lines
 
@@ -309,24 +317,90 @@ class TextReport:
         )
         return "\n".join(lines)
 
+    # -- checks ----------------------------------------------------------------------------
+    def _check_groups(self) -> list[tuple[PortActivity, list[CheckResult]]]:
+        ports = {item.key: item for item in self._context.topology.ports}
+        order = {key: index for index, key in enumerate(ports)}
+        grouped: dict[PortKey, list[CheckResult]] = {}
+        for check in self._run.checks:
+            grouped.setdefault(check.port, []).append(check)
+        return [(ports[key], grouped[key]) for key in sorted(grouped, key=lambda key: order.get(key, len(order)))]
+
+    def _session(self, item: PortActivity) -> str:
+        role = "/".join(sorted(role.value for role in item.roles))
+        text = f"Domain {item.key.domain}  {role} {item.key.port}"
+        if item.key.major_sdo_id:
+            text += f"  majorSdoId {item.key.major_sdo_id}"
+        if item.master is not None:
+            text += f" -> master {item.master}"
+        return text
+
+    def _checks(self) -> str:
+        groups = self._check_groups()
+        if not groups:
+            return ""
+        lines = [_heading("Checks")]
+        for item, checks in groups:
+            lines.append(self._session(item))
+            passed = all(check.status is CheckStatus.PASS for check in checks)
+            if passed and self._verbosity is not Verbosity.VERBOSE:
+                lines.append(f"  all checks PASS ({', '.join(check.check for check in checks)})")
+                continue
+            lines.extend(f"  {_check_line(check)}" for check in checks)
+        return "\n".join(lines)
+
+    def _quiet_checks(self) -> list[str]:
+        lines = []
+        for item, checks in self._check_groups():
+            failing = [check for check in checks if check.status in (CheckStatus.WARN, CheckStatus.FAIL)]
+            if failing:
+                lines.append(self._session(item))
+                lines.extend(f"  {_check_line(check)}" for check in failing)
+        return lines
+
     # -- findings and result ---------------------------------------------------------------
     def _findings(self, minimum: Severity, *, header: bool = True) -> list[str]:
         findings = sorted(
             (finding for finding in self._run.findings if finding.severity >= minimum),
             key=lambda finding: -finding.severity,
         )
-        limit = None if self._verbosity is Verbosity.VERBOSE else FRAMES_SHOWN
-        lines = [_heading("Findings")] if header else []
+        verbose = self._verbosity is Verbosity.VERBOSE
+        limit = None if verbose else FRAMES_SHOWN
+        title = "Findings" if minimum <= Severity.INFO else f"Findings (>= {minimum.name.lower()})"
+        lines = [_heading(title)] if header else []
         if not findings and header:
-            lines.append("  none")
+            hidden = sum(1 for finding in self._run.findings if finding.severity < minimum)
+            lines.append(f"  none ({_plural(hidden, 'info finding')}, shown with -v)" if hidden else "  none")
         for finding in findings:
             lines.append(f"  {finding.severity.name:<8}{finding.code}  {clean(finding.message)}")
+            evidence = self._when(finding, verbose)
             if finding.frame_nos:
-                lines.append(f"  {'':8}frames {_frames(finding.frame_nos, limit)}")
+                total = finding.data.get("frames_total")
+                frames = _frames(finding.frame_nos, limit)
+                if isinstance(total, int) and total > len(finding.frame_nos):
+                    frames = f"{frames.removesuffix(', ...')}, ... ({total} in total)"
+                evidence.append(f"frames {frames}")
+            if evidence:
+                lines.append(f"  {'':8}" + ", ".join(evidence))
+            if verbose and finding.stream_id:
+                lines.append(f"  {'':8}stream {clean(finding.stream_id)}")
         return lines
 
+    def _when(self, finding: Finding, verbose: bool) -> list[str]:
+        origin = self._context.streams.accounting.first_ns
+        start, end = finding.capture_ns_start, finding.capture_ns_end
+        if origin is None or start is None:
+            return []
+        text = f"at {_offset(start - origin)}"
+        if end is not None and end != start:
+            text += f" .. {_offset(end - origin)}"
+        if verbose:
+            text += f" ({format_utc(start)})"
+        return [text]
+
     def _findings_block(self) -> str:
-        return "\n".join(self._findings(Severity.INFO))
+        minimum = Severity.INFO if self._verbosity is Verbosity.VERBOSE else Severity.WARNING
+        return "\n".join(self._findings(minimum))
 
     def _result(self) -> str:
         problems = self.problems
@@ -338,6 +412,15 @@ class TextReport:
             _plural(counts[severity], severity.name.lower()) for severity in sorted(counts, reverse=True)
         )
         return _field("Result", f"PROBLEMS - {summary} at or above '{threshold}' (exit 1)")
+
+
+def _offset(nanoseconds: int) -> str:
+    return f"+{nanoseconds / NS_PER_SECOND:.3f} s"
+
+
+def _check_line(check: CheckResult) -> str:
+    text = check.not_applicable if check.not_applicable is not None else check.summary
+    return f"{check.check:<12} {check.status.value:<5} {clean(text)}".rstrip()
 
 
 def _announce_summary(state: AnnounceState) -> str:

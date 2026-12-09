@@ -6,13 +6,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ptp_analyzer.analysis.base import AnalysisContext, AnalyzerResult
+from ptp_analyzer.analysis.checks import CheckResult
 from ptp_analyzer.analysis.registry import select_analyzers
 from ptp_analyzer.capture.decap import PTP_UDP_PORTS, Frame, decapsulate
 from ptp_analyzer.capture.reader import CaptureReader
 from ptp_analyzer.capture.records import DEFAULT_MAX_BLOCK_SIZE
 from ptp_analyzer.codec.decoder import DecodeError, decode
 from ptp_analyzer.model.findings import Finding
-from ptp_analyzer.profiles.suggest import suggest_profiles
+from ptp_analyzer.profiles.builtin import Profile
+from ptp_analyzer.profiles.suggest import resolve_profiles
 from ptp_analyzer.streams.builder import StreamBuilder
 from ptp_analyzer.streams.sessions import build_topology
 
@@ -23,6 +25,8 @@ class AnalysisOptions:
     max_block_size: int = DEFAULT_MAX_BLOCK_SIZE
     only: tuple[str, ...] = ()
     skip: tuple[str, ...] = ()
+    profile: Profile | None = None
+    """Profile forced for every domain (``--profile``/``--profile-file``); ``None`` = suggest per domain."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +37,11 @@ class AnalysisRun:
     @property
     def findings(self) -> list[Finding]:
         return [finding for result in self.results.values() for finding in result.findings]
+
+    @property
+    def checks(self) -> list[CheckResult]:
+        """All check results in analyzer registry order."""
+        return [check for result in self.results.values() for check in result.checks]
 
 
 def load_capture(path: Path, options: AnalysisOptions) -> AnalysisContext:
@@ -52,7 +61,8 @@ def load_capture(path: Path, options: AnalysisOptions) -> AnalysisContext:
             builder.add(outcome, message)
         info = reader.info
     streams = builder.finish()
-    return AnalysisContext(path, info, streams, build_topology(streams), tuple(suggest_profiles(streams)))
+    profiles = tuple(resolve_profiles(streams, options.profile))
+    return AnalysisContext(path, info, streams, build_topology(streams), profiles)
 
 
 def run_analysis(path: Path, options: AnalysisOptions) -> AnalysisRun:

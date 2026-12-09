@@ -6,6 +6,7 @@ import ipaddress
 from array import array
 from collections import Counter
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from ptp_analyzer.capture.decap import Frame, Transport
 from ptp_analyzer.codec.enums import LOG_INTERVAL_UNSPECIFIED, Flag, message_label
@@ -33,6 +34,14 @@ _ANNOUNCE_FLAGS = (
     | Flag.FREQUENCY_TRACEABLE
     | Flag.SYNCHRONIZATION_UNCERTAIN
 )
+
+
+class AddressField(StrEnum):
+    SRC_MAC = "source MAC"
+    DST_MAC = "destination MAC"
+    SRC_IP = "source IP"
+    DST_IP = "destination IP"
+    VLAN = "VLAN stack"
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +139,8 @@ class Stream:
     src_ips: set[bytes] = field(default_factory=set)
     dst_ips: set[bytes] = field(default_factory=set)
     vlan_stacks: set[tuple[int, ...]] = field(default_factory=set)
+    first_seen: dict[tuple[AddressField, bytes | tuple[int, ...]], int] = field(default_factory=dict)
+    """Frame number of the first message with each source/destination address and VLAN stack (evidence)."""
     announce_changes: list[AnnounceChange] = field(default_factory=list)
     tlv_types: Counter[int] = field(default_factory=Counter)
 
@@ -150,15 +161,22 @@ class Stream:
         else:
             self.timestamp_ns.append(0)
             self.invalid_timestamp_frames.append(frame.frame_no)
-        if frame.src_mac is not None:
+        frame_no = frame.frame_no
+        if frame.src_mac is not None and frame.src_mac not in self.src_macs:
             self.src_macs.add(frame.src_mac)
-        if frame.dst_mac is not None:
+            self.first_seen[(AddressField.SRC_MAC, frame.src_mac)] = frame_no
+        if frame.dst_mac is not None and frame.dst_mac not in self.dst_macs:
             self.dst_macs.add(frame.dst_mac)
-        if frame.src_ip is not None:
+            self.first_seen[(AddressField.DST_MAC, frame.dst_mac)] = frame_no
+        if frame.src_ip is not None and frame.src_ip not in self.src_ips:
             self.src_ips.add(frame.src_ip)
-        if frame.dst_ip is not None:
+            self.first_seen[(AddressField.SRC_IP, frame.src_ip)] = frame_no
+        if frame.dst_ip is not None and frame.dst_ip not in self.dst_ips:
             self.dst_ips.add(frame.dst_ip)
-        self.vlan_stacks.add(frame.vlan_ids)
+            self.first_seen[(AddressField.DST_IP, frame.dst_ip)] = frame_no
+        if frame.vlan_ids not in self.vlan_stacks:
+            self.vlan_stacks.add(frame.vlan_ids)
+            self.first_seen[(AddressField.VLAN, frame.vlan_ids)] = frame_no
         for tlv in message.tlvs:
             self.tlv_types[tlv.tlv_type] += 1
         body = message.body

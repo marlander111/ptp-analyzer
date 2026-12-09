@@ -38,7 +38,7 @@ def test_sections_are_ruled(tmp_path: Path) -> None:
     case = cases.udp_ipv4()
     lines = render(write(tmp_path, case.content, "c.pcap")).splitlines()
     headings = [line for line in lines if line.endswith("---")]
-    assert [line.split(" ")[0] for line in headings] == ["Messages", "Domain", "Findings"]
+    assert [line.split(" ")[0] for line in headings] == ["Messages", "Domain", "Checks", "Findings"]
     assert all(len(line) == RULE_WIDTH for line in headings)
     assert lines[1] == "=" * RULE_WIDTH
     assert lines[-2] == "=" * RULE_WIDTH

@@ -19,13 +19,23 @@ Domain 24: 1 master -----------------------------------------------------------
 Not analysed: 1 frame ---------------------------------------------------------
         1  not PTPv2 (versionPTP != 2)                    frames 5
 
-Findings ----------------------------------------------------------------------
+Checks ------------------------------------------------------------------------
+Domain 24  master 001b19.fffe.000001-1
+  announce     WARN  GM 001b19.fffe.000001, clockClass 250 (reserved or profile-specific), 1 Announce
+  addressing   PASS  00:1b:19:00:00:01 -> 01:1b:19:00:00:00
+  sequence     N/A   fewer than 2 messages per stream
+  intervals    WARN  fewer than 2 consecutive messages
+  two_step     PASS  two-step, 0/1 Follow_Up
+
+Findings (>= warning) ---------------------------------------------------------
   WARNING PTP_MESSAGE_TYPE_RESERVED  1 message of reserved (0x5) type
           frames 4
   WARNING PTP_TIMESTAMP_INVALID  1 message with an invalid timestamp (nanoseconds >= 1e9 or beyond 2262) in 001b19.fffe.000001-1 Follow_Up d24 L2
           frames 2
-  INFO    PTP_VERSION_UNSUPPORTED  1 frame: not PTPv2 (versionPTP != 2)
-          frames 5
+  WARNING ANNOUNCE_CLOCK_CLASS_UNEXPECTED  port 001b19.fffe.000001-1: clockClass 250 (reserved or profile-specific) is not defined for this profile
+          at +0.000 s, frames 1
+  WARNING INTERVAL_RATE_OUTSIDE_PROFILE  Sync from 001b19.fffe.000001-1: logMessageInterval 0 outside -4 allowed by g8275.1
+          at +0.200 s, frames 3
 
 ===============================================================================
 Result    OK - no findings at or above 'error' (exit 0)

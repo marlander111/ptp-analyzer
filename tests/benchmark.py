@@ -1,4 +1,4 @@
-"""Throughput and memory benchmark against the targets of design §8 and plan M2-M4.
+"""Throughput and memory benchmark against the targets of design §8 and plan M2-M5.
 
 Run from the repository root: ``python -m tests.benchmark [--frames N] [--strict]``. Informational in CI:
 the exit code is 0 unless ``--strict`` is given and a target is missed.
@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ptp_analyzer.analysis import AnalysisOptions, load_capture
+from ptp_analyzer.analysis import AnalysisOptions, load_capture, run_analysis
 from ptp_analyzer.capture import CaptureReader, Frame, decapsulate
 from ptp_analyzer.codec import decode
 from tests.builders.capture_files import pcap_bytes
@@ -81,6 +81,9 @@ def run(frames: int) -> list[Result]:
         start = time.perf_counter()
         context = load_capture(path, AnalysisOptions())
         total_seconds = time.perf_counter() - start
+        start = time.perf_counter()
+        run_analysis(path, AnalysisOptions())
+        analysis_seconds = time.perf_counter() - start
         tracemalloc.start()
         context = load_capture(path, AnalysisOptions())
         retained, _peak = tracemalloc.get_traced_memory()
@@ -91,6 +94,9 @@ def run(frames: int) -> list[Result]:
             Result("decapsulation", _rate(count, decap), 300_000, "frames/s"),
             Result("PTP decoding", _rate(len(payloads), decode_all), 150_000, "messages/s"),
             Result("whole pipeline, 1 M frames", total_seconds * 1_000_000 / count, 30.0, "s", higher_is_better=False),
+            Result(
+                "full analysis, 1 M frames", analysis_seconds * 1_000_000 / count, 30.0, "s", higher_is_better=False
+            ),
             Result("stream store", retained / messages, 60.0, "B/message", higher_is_better=False),
         ]
 

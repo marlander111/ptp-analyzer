@@ -6,8 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Protocol
 
+from ptp_analyzer.analysis.checks import CheckResult
 from ptp_analyzer.capture.records import CaptureInfo
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.profiles.builtin import Profile
 from ptp_analyzer.profiles.suggest import ProfileSuggestion
 from ptp_analyzer.streams.builder import StreamSet
 from ptp_analyzer.streams.sessions import Topology
@@ -23,10 +25,20 @@ class AnalysisContext:
     topology: Topology
     profiles: tuple[ProfileSuggestion, ...]
 
+    def profile_for(self, domain: int, major_sdo_id: int) -> Profile | None:
+        """The profile applied to a domain (forced or suggested); ``None`` when no profile matches."""
+        for item in self.profiles:
+            if item.domain == domain and item.major_sdo_id == major_sdo_id:
+                return item.profile
+        return None
+
 
 @dataclass(frozen=True, slots=True)
 class AnalyzerResult:
+    """``findings`` lists every finding once; ``checks`` refer to the findings that decide each status."""
+
     findings: tuple[Finding, ...]
+    checks: tuple[CheckResult, ...] = ()
 
 
 class Analyzer(Protocol):
