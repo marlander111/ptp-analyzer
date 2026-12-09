@@ -18,6 +18,7 @@ def test_results_cover_all_targets() -> None:
         "decapsulation",
         "PTP decoding",
         "whole pipeline, 1 M frames",
+        "full analysis, 1 M frames",
         "stream store",
     ]
 

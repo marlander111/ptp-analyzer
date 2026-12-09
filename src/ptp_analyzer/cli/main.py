@@ -1,4 +1,4 @@
-"""``ptp-analyzer`` command (design §7.9). P2: inventory, input errors and exit codes."""
+"""``ptp-analyzer`` command (design §7.9): analysis options, profiles, output verbosity and exit codes."""
 
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ from ptp_analyzer.capture.decap import PTP_UDP_PORTS
 from ptp_analyzer.capture.records import DEFAULT_MAX_BLOCK_SIZE, CaptureError
 from ptp_analyzer.cli.exit_codes import ExitCode
 from ptp_analyzer.model.findings import Severity
+from ptp_analyzer.profiles.builtin import BUILTIN_PROFILES, Profile, profile_by_name, profile_names
+from ptp_analyzer.profiles.loader import ProfileFileError, load_profile_file
 from ptp_analyzer.report.text import TextReport, Verbosity
 
 PROG = "ptp-analyzer"
@@ -52,10 +54,19 @@ def _block_size(text: str) -> int:
     return value
 
 
+def _profile(text: str) -> Profile:
+    try:
+        return profile_by_name(text.strip().lower())
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
 def _epilog() -> str:
     analyzers = "\n".join(f"  {cls.name:<12}{cls.title}" for cls in ANALYZERS)
+    profiles = "\n".join(f"  {profile.name:<12}{profile.title}" for profile in BUILTIN_PROFILES)
     return (
         f"analyzers:\n{analyzers}\n\n"
+        f"profiles (suggested per domain unless --profile or --profile-file is given):\n{profiles}\n\n"
         "exit codes:\n"
         "  0  no findings at or above --fail-on\n"
         "  1  findings at or above --fail-on\n"
@@ -64,6 +75,8 @@ def _epilog() -> str:
         "examples:\n"
         f"  {PROG} capture.pcapng\n"
         f"  {PROG} capture.pcap --only inventory -v\n"
+        f"  {PROG} capture.pcap --profile g8275.1 --skip addressing\n"
+        f"  {PROG} capture.pcap --profile-file operator.toml\n"
         f"  {PROG} mirror.pcap --udp-ports 319,320,3319 --fail-on warning"
     )
 
@@ -83,6 +96,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--only", metavar="NAMES", type=_names, default=[], help="run only these analyzers (comma-separated)"
     )
     analysis.add_argument("--skip", metavar="NAMES", type=_names, default=[], help="do not run these analyzers")
+    profile = analysis.add_mutually_exclusive_group()
+    profile.add_argument(
+        "--profile",
+        metavar="NAME",
+        type=_profile,
+        help=f"apply this built-in profile to every domain ({', '.join(profile_names())})",
+    )
+    profile.add_argument(
+        "--profile-file",
+        metavar="TOML",
+        type=Path,
+        help="apply a custom profile: a TOML file with 'base = \"<built-in>\"' and the fields to override",
+    )
     analysis.add_argument(
         "--fail-on",
         choices=_FAIL_ON,
@@ -135,11 +161,19 @@ def run(argv: Sequence[str], stdout: TextIO, stderr: TextIO) -> int:
         parser.print_usage(stderr)
         _write(stderr, f"{PROG}: error: {error}\n")
         return int(ExitCode.USAGE)
+    forced: Profile | None = arguments.profile
+    if arguments.profile_file is not None:
+        try:
+            forced = load_profile_file(arguments.profile_file)
+        except ProfileFileError as error:
+            _write(stderr, f"{PROG}: error: {error}\n")
+            return int(ExitCode.USAGE)
     options = AnalysisOptions(
         udp_ports=arguments.udp_ports,
         max_block_size=arguments.max_block_size,
         only=tuple(arguments.only),
         skip=tuple(arguments.skip),
+        profile=forced,
     )
     try:
         result = run_analysis(arguments.file, options)

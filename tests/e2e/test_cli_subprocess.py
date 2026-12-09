@@ -34,6 +34,11 @@ def run(*argv: str, env: dict[str, str] | None = None) -> subprocess.CompletedPr
         (["README.md"], 2, "is not a pcap or pcapng file"),
         (["tests/data/lab/healthy.pcap", "-q"], 0, "Result    OK"),
         (["tests/data/lab/udp_e2e.pcap", "--udp-ports", "3319", "-q"], 1, "NO_PTP_TRAFFIC"),
+        (["tests/data/lab/gm_degraded.pcap", "-q"], 1, "ANNOUNCE_CLOCK_CLASS_DEGRADED"),
+        (["tests/data/lab/udp_e2e.pcap", "--profile", "g8275.1"], 0, "Profile   g8275.1 (forced for domain 0)"),
+        (["tests/data/lab/healthy.pcap", "--profile", "nope"], 2, "unknown profile 'nope'"),
+        (["tests/data/lab/healthy.pcap", "--profile-file", "missing.toml"], 2, "cannot read profile file"),
+        (["tests/data/lab/slave_freeze.pcap", "-q", "--fail-on", "warning"], 1, "DREQ_GAP"),
     ],
 )
 def test_python_m(argv: list[str], code: int, needle: str) -> None:

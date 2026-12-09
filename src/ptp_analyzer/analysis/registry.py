@@ -4,10 +4,26 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from ptp_analyzer.analysis.addressing import AddressingAnalyzer
+from ptp_analyzer.analysis.announce import AnnounceAnalyzer
 from ptp_analyzer.analysis.base import Analyzer
+from ptp_analyzer.analysis.delay_e2e import DelayE2EAnalyzer
+from ptp_analyzer.analysis.delay_p2p import DelayP2PAnalyzer
+from ptp_analyzer.analysis.intervals import IntervalsAnalyzer
 from ptp_analyzer.analysis.inventory import InventoryAnalyzer
+from ptp_analyzer.analysis.sequence import SequenceAnalyzer
+from ptp_analyzer.analysis.two_step import TwoStepAnalyzer
 
-ANALYZERS: tuple[type[Analyzer], ...] = (InventoryAnalyzer,)
+ANALYZERS: tuple[type[Analyzer], ...] = (
+    InventoryAnalyzer,
+    AnnounceAnalyzer,
+    AddressingAnalyzer,
+    SequenceAnalyzer,
+    IntervalsAnalyzer,
+    TwoStepAnalyzer,
+    DelayE2EAnalyzer,
+    DelayP2PAnalyzer,
+)
 """Execution and report order."""
 
 

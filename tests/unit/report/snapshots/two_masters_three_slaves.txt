@@ -28,8 +28,20 @@ Domain 24: 2 masters, 3 slaves ------------------------------------------------
   slave       020000.fffe.000013-1  02:00:00:00:00:13  -> master 001b19.fffe.000002-1
               Delay_Req                  71   14.3/s  logMinDelayReqInterval -4 (from Delay_Resp)  71 answered
 
-Findings ----------------------------------------------------------------------
-  none
+Checks ------------------------------------------------------------------------
+Domain 24  master 001b19.fffe.000001-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e)
+Domain 24  master 001b19.fffe.000002-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e)
+Domain 24  slave 020000.fffe.000011-1 -> master 001b19.fffe.000001-1
+  all checks PASS (addressing, sequence, delay_e2e)
+Domain 24  slave 020000.fffe.000012-1 -> master 001b19.fffe.000001-1
+  all checks PASS (addressing, sequence, delay_e2e)
+Domain 24  slave 020000.fffe.000013-1 -> master 001b19.fffe.000002-1
+  all checks PASS (addressing, sequence, delay_e2e)
+
+Findings (>= warning) ---------------------------------------------------------
+  none (1 info finding, shown with -v)
 
 ===============================================================================
 Result    OK - no findings at or above 'error' (exit 0)

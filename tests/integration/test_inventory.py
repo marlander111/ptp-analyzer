@@ -58,7 +58,7 @@ def test_lab_topology_matches_ground_truth(gt_path: Path) -> None:
 
 @pytest.mark.parametrize("gt_path", GROUND_TRUTH, ids=lambda path: path.stem)
 def test_lab_inventory_has_no_warnings(gt_path: Path) -> None:
-    run = run_analysis(gt_path.with_suffix(".pcap"), AnalysisOptions())
+    run = run_analysis(gt_path.with_suffix(".pcap"), AnalysisOptions(only=("inventory",)))
     assert [finding for finding in run.findings if finding.severity >= Severity.WARNING] == []
 
 

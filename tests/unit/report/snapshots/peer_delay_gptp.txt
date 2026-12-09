@@ -24,8 +24,20 @@ Domain 0: 1 master, 2 peers ---------------------------------------------------
   pdelay  001b19.fffe.000001-1 <-> 020000.fffe.000011-1: 5 requests, 5 responses, 5 follow-ups
   pdelay  020000.fffe.000011-1 <-> 001b19.fffe.000001-1: 5 requests, 5 responses, 5 follow-ups
 
-Findings ----------------------------------------------------------------------
-  none
+Checks ------------------------------------------------------------------------
+Domain 0  master/peer 001b19.fffe.000001-1  majorSdoId 1
+  announce     PASS  GM 001b19.fffe.000001, clockClass 6 (locked to primary reference), 5 Announce
+  addressing   WARN  00:1b:19:00:00:01 -> 01:1b:19:00:00:00, 01:80:c2:00:00:0e
+  sequence     PASS  Sync 40, Pdelay_Req 5, Follow_Up 40, Announce 5: continuous
+  intervals    PASS  Sync 125 ms: capture ±0 ns, PTP ±0 ns p99; Announce 1.000 s: capture ±0 ns p99
+  two_step     PASS  two-step, 40/40 Follow_Up, delay p50 40 µs p99 40 µs
+  delay_p2p    PASS  Pdelay_Req 5 (log 0 declared) -> 020000.fffe.000011-1, 5/5 answered, response p99 150 µs, turnaround p50 150 µs
+Domain 0  peer 020000.fffe.000011-1  majorSdoId 1
+  all checks PASS (addressing, sequence, delay_p2p)
+
+Findings (>= warning) ---------------------------------------------------------
+  WARNING ADDR_DESTINATION_UNEXPECTED  port 001b19.fffe.000001-1: Sync, Follow_Up, Announce sent to group address 01:1b:19:00:00:00; gptp uses 01:80:c2:00:00:0e
+          at +0.000 s .. +4.875 s, frames 2, 3, 6
 
 ===============================================================================
 Result    OK - no findings at or above 'error' (exit 0)

@@ -128,29 +128,65 @@ v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-nod
 |---|---|---|
 | P1 | Package skeleton, CI, test corpus, test builders | done |
 | P2 | pcap/pcapng reader, PTP decoder, message inventory | done |
-| P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges) | next |
-| P4 | Capture-time analysis, episodes, fault-location hypotheses | planned |
+| P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges), profiles | done |
+| P4 | Capture-time analysis, episodes, fault-location hypotheses | next |
 | P5 | Text and JSON reports, full command line | planned |
 | P6 | Release 2.0.0, removal of v1 | planned |
 
-### Trying v2 (inventory)
+### Trying v2
 
 The v2 command reads pcap and pcapng (Ethernet, Linux cooked v1/v2, VLAN/QinQ, PTP over L2 and UDP over
 IPv4/IPv6) and prints what the capture contains: every master, slave and peer-delay port per domain, the
 grandmaster, message counts and rates, the assumed profile with its reasons, and every frame that could not
-be analysed together with the reason. Protocol checks arrive in P3.
+be analysed together with the reason.
+
+It then checks every port session and shows one line per check with PASS, WARN, FAIL or N/A and the numbers
+behind it; sessions where every check passes are folded into one line:
+
+| Check | What it looks at |
+|---|---|
+| `announce` | Grandmaster changes per domain, clockClass meaning in the profile (holdover, degraded), traceability, UTC offset and leap seconds, priorities |
+| `addressing` | Group/individual source and destination addresses, unicastFlag, VLAN, identity changes, conformance with the profile |
+| `sequence` | sequenceId gaps, duplicates, reordering and restarts per stream |
+| `intervals` | Announce and Sync intervals from the sender's timestamps and from capture times, outages, declared rates |
+| `two_step` | Sync and Follow_Up pairing |
+| `delay_e2e` | Delay_Req / Delay_Resp: missing or late answers, slave transmission pauses and rate |
+| `delay_p2p` | Pdelay exchanges: missing answers, several responders, turnaround |
 
 ```
 pip install -e .
-ptp-analyzer capture.pcapng              # inventory and findings
-ptp-analyzer capture.pcap -v             # plus streams, interfaces, Announce history, all evidence frames
-ptp-analyzer capture.pcap -q             # warnings, errors and the result only
+ptp-analyzer capture.pcapng                        # inventory, checks and findings
+ptp-analyzer capture.pcap -v                       # everything expanded, info findings, all evidence frames
+ptp-analyzer capture.pcap -q                       # failing checks, warnings, errors and the result only
+ptp-analyzer capture.pcap --only sequence,two_step # selected checks
+ptp-analyzer capture.pcap --profile g8275.1        # judge every domain against this profile
+ptp-analyzer capture.pcap --profile-file op.toml   # a built-in profile with your own values
 ptp-analyzer --help
 ```
 
+Without `--profile` the profile is suggested per domain from the traffic (address, domain, transport, delay
+mechanism). A forced profile is applied even where the traffic contradicts it, and every contradiction is
+reported, so a misconfigured device can still be diagnosed. A custom profile file names a built-in `base`
+and overrides any field:
+
+```toml
+base = "g8275.1"
+name = "operator-x"
+receipt_timeout = 4
+
+[clock_classes]
+holdover = [7, 135, 140]
+degraded = [150, 160, 165, 248]
+
+[rates.sync]
+min = -5
+max = -4
+```
+
 Exit codes: 0 no findings at or above `--fail-on` (default `error`), 1 findings, 2 usage error or unreadable
-input, 3 internal error. A damaged capture is analysed up to the damage and reported. Finding codes are
-listed in [`docs/findings.md`](docs/findings.md).
+input (including an invalid profile file), 3 internal error. A damaged capture is analysed up to the damage
+and reported. Finding codes, their severity and the check statuses are listed in
+[`docs/findings.md`](docs/findings.md).
 
 ## Development
 

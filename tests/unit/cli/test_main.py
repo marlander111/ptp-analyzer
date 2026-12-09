@@ -93,8 +93,17 @@ def test_custom_udp_ports_and_block_size(tmp_path: Path, capsys: pytest.CaptureF
     [
         (["--bogus"], "the following arguments are required: FILE"),
         (["x.pcap", "--bogus"], "unrecognized arguments: --bogus"),
-        (["x.pcap", "--only", "timing"], "unknown analyzer timing (choose from inventory)"),
-        (["x.pcap", "--skip", "inventory"], "the analyzer selection is empty"),
+        (
+            ["x.pcap", "--only", "timing"],
+            "unknown analyzer timing (choose from inventory, announce, addressing, sequence, intervals, two_step, "
+            "delay_e2e, delay_p2p)",
+        ),
+        (
+            ["x.pcap", "--skip", "inventory,announce,addressing,sequence,intervals,two_step,delay_e2e,delay_p2p"],
+            "the analyzer selection is empty",
+        ),
+        (["x.pcap", "--profile", "g8275.3"], "unknown profile 'g8275.3' (choose from g8275.1, g8275.2, gptp"),
+        (["x.pcap", "--profile", "gptp", "--profile-file", "x.toml"], "not allowed with argument --profile"),
         (["x.pcap", "--only", ","], "expected a comma-separated list"),
         (["x.pcap", "--udp-ports", "0"], "ports must be in 1-65535"),
         (["x.pcap", "--udp-ports", "a,b"], "invalid port list 'a,b'"),
@@ -180,3 +189,38 @@ def test_module_entry_point(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Capt
         runpy.run_module("ptp_analyzer", run_name="__main__")
     assert stop.value.code == ExitCode.OK
     assert __version__ in capsys.readouterr().out
+
+
+def test_help_lists_profiles(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--help"]) == ExitCode.OK
+    out = capsys.readouterr().out
+    assert "--profile NAME" in out
+    assert "--profile-file TOML" in out
+    assert "  g8275.1     ITU-T G.8275.1 telecom profile, full timing support" in out
+    assert "  delay_p2p   Peer delay exchanges" in out
+
+
+def test_forced_profile(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    case = cases.udp_ipv4()
+    path = write(tmp_path, case.content, "udp.pcap")
+    assert main([str(path), "--profile", "G8275.1", "--fail-on", "warning", "-q"]) == ExitCode.PROBLEMS
+    out = capsys.readouterr().out
+    assert "WARNING PROFILE_TRANSPORT_MISMATCH" in out
+
+
+def test_profile_file(tmp_path: Path, healthy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    profile = tmp_path / "operator.toml"
+    profile.write_text('base = "g8275.1"\nname = "operator-x"\n', encoding="utf-8")
+    assert main([str(healthy), "--profile-file", str(profile)]) == ExitCode.OK
+    assert "Profile   operator-x (forced for domain 24)" in capsys.readouterr().out
+
+
+def test_invalid_profile_file_is_a_usage_error(
+    tmp_path: Path, healthy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    profile = tmp_path / "bad.toml"
+    profile.write_text('base = "g8275.1"\ndomain_min = "24"\n', encoding="utf-8")
+    assert main([str(healthy), "--profile-file", str(profile)]) == ExitCode.USAGE
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == f"ptp-analyzer: error: {profile}: domain_min: expected an integer, got string\n"

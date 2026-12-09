@@ -1,4 +1,4 @@
-"""Built-in PTP profiles and profile suggestion (design §7.4)."""
+"""Built-in PTP profiles, custom profiles from TOML and the per-domain profile resolution (design §7.4)."""
 
 from ptp_analyzer.profiles.builtin import (
     BUILTIN_PROFILES,
@@ -7,11 +7,27 @@ from ptp_analyzer.profiles.builtin import (
     G8275_1,
     G8275_2,
     GPTP,
+    IEEE1588_CLOCK_CLASSES,
+    TELECOM_CLOCK_CLASSES,
+    ClockCategory,
+    ClockClassPolicy,
     DelayMechanism,
+    MessageRates,
     Profile,
+    RateKind,
+    RateRange,
     profile_by_name,
+    profile_names,
 )
-from ptp_analyzer.profiles.suggest import DomainEvidence, ProfileSuggestion, collect_evidence, suggest_profiles
+from ptp_analyzer.profiles.conformance import ConflictKind, ProfileConflict, profile_conflicts
+from ptp_analyzer.profiles.loader import ProfileFileError, load_profile_file, parse_profile
+from ptp_analyzer.profiles.suggest import (
+    DomainEvidence,
+    ProfileSuggestion,
+    collect_evidence,
+    resolve_profiles,
+    suggest_profiles,
+)
 
 __all__ = [
     "BUILTIN_PROFILES",
@@ -20,11 +36,26 @@ __all__ = [
     "G8275_1",
     "G8275_2",
     "GPTP",
+    "IEEE1588_CLOCK_CLASSES",
+    "TELECOM_CLOCK_CLASSES",
+    "ClockCategory",
+    "ClockClassPolicy",
+    "ConflictKind",
     "DelayMechanism",
     "DomainEvidence",
+    "MessageRates",
     "Profile",
+    "ProfileConflict",
+    "ProfileFileError",
     "ProfileSuggestion",
+    "RateKind",
+    "RateRange",
     "collect_evidence",
+    "load_profile_file",
+    "parse_profile",
     "profile_by_name",
+    "profile_conflicts",
+    "profile_names",
+    "resolve_profiles",
     "suggest_profiles",
 ]

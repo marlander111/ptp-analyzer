@@ -4,6 +4,7 @@ from ptp_analyzer.streams.builder import SAMPLE_LIMIT, FrameAccounting, FrameSam
 from ptp_analyzer.streams.sessions import LinkMethod, PeerLink, PortActivity, PortKey, Role, Topology, build_topology
 from ptp_analyzer.streams.store import (
     NO_REQUESTER,
+    AddressField,
     AnnounceChange,
     AnnounceState,
     Stream,
@@ -14,6 +15,7 @@ from ptp_analyzer.streams.store import (
 __all__ = [
     "NO_REQUESTER",
     "SAMPLE_LIMIT",
+    "AddressField",
     "AnnounceChange",
     "AnnounceState",
     "FrameAccounting",

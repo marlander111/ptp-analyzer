@@ -22,7 +22,7 @@ from tests.helpers import write
 
 
 def codes(tmp_path: Path, content: bytes) -> dict[str, tuple[Severity, tuple[int, ...]]]:
-    run = run_analysis(write(tmp_path, content), AnalysisOptions())
+    run = run_analysis(write(tmp_path, content), AnalysisOptions(only=("inventory",)))
     return {finding.code: (finding.severity, finding.frame_nos) for finding in run.findings}
 
 
@@ -95,14 +95,19 @@ def test_every_code_has_a_severity() -> None:
 
 
 def test_registry_selection() -> None:
-    assert analyzer_names() == ["inventory"]
-    assert [type(item) for item in select_analyzers()] == [InventoryAnalyzer]
+    names = ["inventory", "announce", "addressing", "sequence", "intervals", "two_step", "delay_e2e", "delay_p2p"]
+    assert analyzer_names() == names
+    assert [item.name for item in select_analyzers()] == names
     assert [type(item) for item in select_analyzers(only=["inventory"])] == [InventoryAnalyzer]
+    assert [item.name for item in select_analyzers(skip=["inventory", "addressing"])] == [
+        name for name in names if name not in ("inventory", "addressing")
+    ]
     with pytest.raises(ValueError, match="unknown analyzer timing"):
         select_analyzers(only=["timing"])
     with pytest.raises(ValueError, match="selection is empty"):
-        select_analyzers(skip=["inventory"])
+        select_analyzers(skip=names)
     assert ANALYZERS[0].title == "Inventory"
+    assert len({cls.name for cls in ANALYZERS}) == len(ANALYZERS)
 
 
 def test_pipeline_validates_before_reading(tmp_path: Path) -> None:
