@@ -1,4 +1,6 @@
-"""Throughput and memory benchmark against the targets of design §8 and plan M2-M5.
+"""Throughput and memory benchmark against the targets of design §8 and plan M2-M7.
+
+The full analysis includes episodes and the diagnosis (``--capture-point unknown``, the most work).
 
 Run from the repository root: ``python -m tests.benchmark [--frames N] [--strict]``. Informational in CI:
 the exit code is 0 unless ``--strict`` is given and a target is missed.
@@ -18,6 +20,7 @@ from pathlib import Path
 from ptp_analyzer.analysis import AnalysisOptions, load_capture, run_analysis
 from ptp_analyzer.capture import CaptureReader, Frame, decapsulate
 from ptp_analyzer.codec import decode
+from ptp_analyzer.diagnosis import CapturePoint, diagnose
 from ptp_analyzer.episodes import find_episodes
 from tests.builders.capture_files import pcap_bytes
 from tests.builders.cases import T0
@@ -83,7 +86,8 @@ def run(frames: int) -> list[Result]:
         context = load_capture(path, AnalysisOptions())
         total_seconds = time.perf_counter() - start
         start = time.perf_counter()
-        find_episodes(run_analysis(path, AnalysisOptions()))
+        analysed = run_analysis(path, AnalysisOptions())
+        diagnose(analysed, find_episodes(analysed), CapturePoint.UNKNOWN)
         analysis_seconds = time.perf_counter() - start
         tracemalloc.start()
         context = load_capture(path, AnalysisOptions())

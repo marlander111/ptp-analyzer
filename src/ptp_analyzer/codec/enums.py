@@ -72,6 +72,12 @@ class Flag(IntFlag):
     SECURITY = 0x8000
 
 
+TWO_STEP_MASK = int(Flag.TWO_STEP)
+"""``Flag.TWO_STEP`` as a plain ``int``: bit tests in per-message loops avoid ``IntFlag`` object creation."""
+UNICAST_MASK = int(Flag.UNICAST)
+"""``Flag.UNICAST`` as a plain ``int`` (see :data:`TWO_STEP_MASK`)."""
+
+
 class TlvType(IntEnum):
     MANAGEMENT = 0x0001
     MANAGEMENT_ERROR_STATUS = 0x0002

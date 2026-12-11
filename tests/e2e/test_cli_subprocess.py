@@ -43,6 +43,10 @@ def run(*argv: str, env: dict[str, str] | None = None) -> subprocess.CompletedPr
         (["tests/data/lab/path_reverse.pcap", "-q", "--fail-on", "warning"], 1, "1 incident at or above 'warning'"),
         (["tests/data/lab/path_reverse.pcap"], 0, "delta_rev"),
         (["tests/data/lab/healthy.pcap"], 0, "Quality   resolution 1 ns"),
+        (["tests/data/lab/path_reverse.pcap", "--capture-point", "slave", "-q"], 0, "Hypothesis path_reverse strong"),
+        (["tests/data/lab/slave_freeze.pcap", "--capture-point", "slave"], 0, "1. slave_ptp_app    strong"),
+        (["tests/data/lab/healthy.pcap"], 0, "Taken at  unknown"),
+        (["tests/data/lab/healthy.pcap", "--capture-point", "switch"], 2, "invalid choice: 'switch'"),
     ],
 )
 def test_python_m(argv: list[str], code: int, needle: str) -> None:

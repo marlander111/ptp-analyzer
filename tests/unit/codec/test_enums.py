@@ -13,6 +13,7 @@ from ptp_analyzer.codec import (
     message_label,
     message_type,
 )
+from ptp_analyzer.codec.enums import TWO_STEP_MASK, UNICAST_MASK
 
 
 def test_message_labels() -> None:
@@ -76,3 +77,9 @@ def test_flags_and_tlv_types() -> None:
 
 def test_clock_identity_text() -> None:
     assert clock_identity_text(bytes.fromhex("001b19fffe000001")) == "001b19.fffe.000001"
+
+
+def test_flag_masks_are_plain_integers_of_their_flags() -> None:
+    assert (TWO_STEP_MASK, UNICAST_MASK) == (Flag.TWO_STEP, Flag.UNICAST)
+    assert type(TWO_STEP_MASK) is int
+    assert type(UNICAST_MASK) is int

@@ -229,3 +229,14 @@ def test_invalid_profile_file_is_a_usage_error(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == f"ptp-analyzer: error: {profile}: domain_min: expected an integer, got string\n"
+
+
+def test_help_explains_the_capture_point(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--help"]) == ExitCode.OK
+    out = capsys.readouterr().out
+    assert "--capture-point {slave,mirror,master,unknown}" in out
+    assert "slave.pcap --capture-point slave" in out
+
+
+def test_capture_point_defaults_to_unknown() -> None:
+    assert build_parser().parse_args(["x.pcap"]).capture_point == "unknown"

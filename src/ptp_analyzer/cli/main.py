@@ -14,11 +14,13 @@ from ptp_analyzer.analysis.registry import ANALYZERS, select_analyzers
 from ptp_analyzer.capture.decap import PTP_UDP_PORTS
 from ptp_analyzer.capture.records import DEFAULT_MAX_BLOCK_SIZE, CaptureError
 from ptp_analyzer.cli.exit_codes import ExitCode
+from ptp_analyzer.diagnosis import CapturePoint, diagnose
 from ptp_analyzer.episodes import find_episodes
 from ptp_analyzer.model.findings import Severity
 from ptp_analyzer.profiles.builtin import BUILTIN_PROFILES, Profile, profile_by_name, profile_names
 from ptp_analyzer.profiles.loader import ProfileFileError, load_profile_file
-from ptp_analyzer.report.text import TextReport, Verbosity
+from ptp_analyzer.report.layout import Verbosity
+from ptp_analyzer.report.text import TextReport
 
 PROG = "ptp-analyzer"
 _MIN_BLOCK = 64
@@ -78,6 +80,7 @@ def _epilog() -> str:
         f"  {PROG} capture.pcap --only inventory -v\n"
         f"  {PROG} capture.pcap --profile g8275.1 --skip addressing\n"
         f"  {PROG} capture.pcap --profile-file operator.toml\n"
+        f"  {PROG} slave.pcap --capture-point slave\n"
         f"  {PROG} mirror.pcap --udp-ports 319,320,3319 --fail-on warning"
     )
 
@@ -109,6 +112,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="TOML",
         type=Path,
         help="apply a custom profile: a TOML file with 'base = \"<built-in>\"' and the fields to override",
+    )
+    analysis.add_argument(
+        "--capture-point",
+        choices=[point.value for point in CapturePoint],
+        default=CapturePoint.UNKNOWN.value,
+        help="where the capture was taken; decides the localisation hypotheses (default: unknown = list all, "
+        "each with the capture points where it holds)",
     )
     analysis.add_argument(
         "--fail-on",
@@ -182,12 +192,14 @@ def run(argv: Sequence[str], stdout: TextIO, stderr: TextIO) -> int:
         _write(stderr, f"{PROG}: error: {error}\n")
         return int(ExitCode.USAGE)
     verbosity = Verbosity.QUIET if arguments.quiet else Verbosity.VERBOSE if arguments.verbose else Verbosity.NORMAL
+    episodes = find_episodes(result)
     report = TextReport(
         result,
         display_path=str(arguments.file),
         verbosity=verbosity,
         fail_on=Severity.parse(arguments.fail_on),
-        episodes=find_episodes(result),
+        episodes=episodes,
+        diagnosis=diagnose(result, episodes, CapturePoint(arguments.capture_point)),
     )
     _write(stdout, report.render())
     return int(ExitCode.PROBLEMS if report.failed else ExitCode.OK)

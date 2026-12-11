@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from ptp_analyzer.capture.decap import Frame, SkipReason
 from ptp_analyzer.codec.decoder import DecodeErrorReason
-from ptp_analyzer.codec.enums import Flag, message_type
+from ptp_analyzer.codec.enums import UNICAST_MASK, message_type
 from ptp_analyzer.codec.messages import (
     DelayRespBody,
     Message,
@@ -125,7 +125,7 @@ class StreamBuilder:
         if message_type(header.message_type) is None:
             accounting.reserved_types.setdefault(header.message_type, FrameSample()).add(frame.frame_no)
         destination = None
-        if header.flags & Flag.UNICAST:
+        if header.flags & UNICAST_MASK:
             destination = frame.dst_ip if frame.dst_ip is not None else frame.dst_mac
         raw_key = (
             header.domain,
