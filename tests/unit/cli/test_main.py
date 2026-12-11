@@ -96,10 +96,15 @@ def test_custom_udp_ports_and_block_size(tmp_path: Path, capsys: pytest.CaptureF
         (
             ["x.pcap", "--only", "timing"],
             "unknown analyzer timing (choose from inventory, announce, addressing, sequence, intervals, two_step, "
-            "delay_e2e, delay_p2p)",
+            "delay_e2e, delay_p2p, capture_relation, correction, capture_quality)",
         ),
         (
-            ["x.pcap", "--skip", "inventory,announce,addressing,sequence,intervals,two_step,delay_e2e,delay_p2p"],
+            [
+                "x.pcap",
+                "--skip",
+                "inventory,announce,addressing,sequence,intervals,two_step,delay_e2e,delay_p2p,"
+                "capture_relation,correction,capture_quality",
+            ],
             "the analyzer selection is empty",
         ),
         (["x.pcap", "--profile", "g8275.3"], "unknown profile 'g8275.3' (choose from g8275.1, g8275.2, gptp"),

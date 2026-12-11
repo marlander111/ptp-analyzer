@@ -22,8 +22,10 @@ from ptp_analyzer.analysis.evidence import (
     sequence_step,
 )
 from ptp_analyzer.analysis.labels import stream_label
+from ptp_analyzer.analysis.subjects import point_event, stream_subject
 from ptp_analyzer.codec.enums import MessageType, message_label
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.series import PointEvent
 from ptp_analyzer.model.time import format_duration
 from ptp_analyzer.streams.sessions import PortActivity
 from ptp_analyzer.streams.store import Stream
@@ -152,6 +154,7 @@ class SequenceAnalyzer:
     def analyze(self, context: AnalysisContext) -> AnalyzerResult:
         findings: list[Finding] = []
         checks: list[CheckResult] = []
+        events: list[PointEvent] = []
         for port in context.topology.ports:
             streams = [stream for stream in port.streams if stream.key.message_type in SEQUENCED_TYPES]
             if not streams:
@@ -162,9 +165,10 @@ class SequenceAnalyzer:
                 scan = scan_sequence(stream.sequence_id, stream.capture_ns)
                 port_findings.extend(self._findings(stream, scan))
                 notes.extend(_notes(stream, scan))
+                events.extend(_events(stream, scan))
             findings.extend(port_findings)
             checks.append(self._check(port, streams, port_findings, notes))
-        return AnalyzerResult(tuple(findings), tuple(checks))
+        return AnalyzerResult(tuple(findings), tuple(checks), events=tuple(events))
 
     def _check(
         self, port: PortActivity, streams: list[Stream], findings: list[Finding], notes: list[str]
@@ -229,6 +233,32 @@ class SequenceAnalyzer:
                 stream_id=stream_id,
                 count=len(scan.resets),
             )
+
+
+def _events(stream: Stream, scan: SequenceScan) -> Iterator[PointEvent]:
+    """One point event per gap (value: messages lost), duplicate, reordered message and restart."""
+    if scan.clean:
+        return
+    subject = stream_subject(stream.key)
+    nominal = _typical_interval(stream.sequence_id, stream.capture_ns)
+    frames, times = stream.frame_no, stream.capture_ns
+    for gap in scan.gaps:
+        yield point_event(
+            FindingCode.SEQ_GAP,
+            subject,
+            times[gap.after],
+            frames[gap.after],
+            nominal_ns=nominal,
+            value=gap.lost,
+            start_ns=times[gap.before],
+        )
+    for code, indices in (
+        (FindingCode.SEQ_DUPLICATE, scan.duplicates),
+        (FindingCode.SEQ_REORDERED, scan.reordered),
+        (FindingCode.SEQ_RESET, scan.resets),
+    ):
+        for index in indices:
+            yield point_event(code, subject, times[index], frames[index], nominal_ns=nominal)
 
 
 def _longest_silence(gaps: Sequence[SequenceGap], capture_ns: Sequence[int]) -> int:

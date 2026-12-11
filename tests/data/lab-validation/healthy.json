@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "scenario": "healthy",
+  "description": "Healthy G.8275.1 GM \u2194 slave through one bridge, capture on the slave",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "0e:16:b8:2f:90:4c",
+      "clock_identity": "0e16b8.fffe.2f904c",
+      "port_identity": "0e16b8.fffe.2f904c-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "aa:9f:73:92:e6:b5",
+      "clock_identity": "aa9f73.fffe.92e6b5",
+      "port_identity": "aa9f73.fffe.92e6b5-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [],
+  "expected": {
+    "hypotheses": [],
+    "acceptable": [],
+    "affected_streams": [],
+    "unaffected_streams": [
+      "0e16b8.fffe.2f904c-1",
+      "aa9f73.fffe.92e6b5-1"
+    ],
+    "signature": "no anomalies",
+    "notes": ""
+  },
+  "observations": [],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1523",
+    "python": "3.13.18",
+    "seed": "20261211",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)",
+    "scheduling": "grandmaster ptp4l SCHED_FIFO 50; slaves SCHED_OTHER unless stated"
+  },
+  "pcap": {
+    "file": "healthy.pcap",
+    "sha256": "ee970a1e183d12121d2602b6b2c8efa8107d20c42fb31c0357255369b0823873",
+    "frames": 4265,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796946605127954023,
+    "last_ns": 1796946665034878310,
+    "first_utc": "2026-12-10T23:50:05.127954023Z",
+    "duration_s": 59.906924
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "4265 PTP / 4265 frames; {'ANNOUNCE': 479, 'DELAY_REQ': 935, 'DELAY_RESP': 935, 'FOLLOW_UP': 958, 'SYNC': 958}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 4265} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.592 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 1.914 ms at +26.042 s (frame 1853) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      }
+    ]
+  }
+}

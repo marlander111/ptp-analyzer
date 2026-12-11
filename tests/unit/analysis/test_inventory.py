@@ -95,7 +95,19 @@ def test_every_code_has_a_severity() -> None:
 
 
 def test_registry_selection() -> None:
-    names = ["inventory", "announce", "addressing", "sequence", "intervals", "two_step", "delay_e2e", "delay_p2p"]
+    names = [
+        "inventory",
+        "announce",
+        "addressing",
+        "sequence",
+        "intervals",
+        "two_step",
+        "delay_e2e",
+        "delay_p2p",
+        "capture_relation",
+        "correction",
+        "capture_quality",
+    ]
     assert analyzer_names() == names
     assert [item.name for item in select_analyzers()] == names
     assert [type(item) for item in select_analyzers(only=["inventory"])] == [InventoryAnalyzer]

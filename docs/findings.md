@@ -172,3 +172,98 @@ correctionFields of both responses (two-step), or the Pdelay_Resp correctionFiel
 | `PDELAY_RESP_LATE` | warning | Pdelay_Resp later than the request interval. |
 | `PDELAY_TURNAROUND_NEGATIVE` | warning | Responder turnaround below zero (t3 < t2): the responder's timestamps are wrong. |
 | `PDELAY_REQ_GAP` | warning | Pause between requests longer than (2 + tolerance) x the request interval. |
+
+## A9 `capture_relation`
+
+How far PTP times sit from the capture clock, per direction. Forward: Δ_fwd = capture(Sync) − (t1 +
+correctionField of Sync and Follow_Up), with t1 from the Follow_Up of two-step Sync. Reverse: Δ_rev =
+(t4 − correctionField of Delay_Resp) − capture(Delay_Req), per slave port. Both contain the path delay, the
+reception or transmission latency at the capture point, and the offset and drift of the capture clock against
+the PTP time. The slow part (offset and drift) is removed with a robust line (Theil–Sen, pieces of at most
+10 minutes); the residuals measure how the delay varies and feed the episodes. Fewer than 30 pairs make the
+check N/A.
+
+A level change that persists for at least 30 s and 64 samples on both sides is a step. A step in the forward
+and the reverse direction at the same moment (within 1 s) with opposite signs and sizes within 25 % moved the
+capture clock; any other step changed the path.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `RELATION_PATH_STEP` | warning | The forward or reverse delay changed and stayed changed: route, link or transparent clock change on the path (or a change in the capture host's receive or transmit path). |
+| `RELATION_CAPTURE_CLOCK_STEP` | warning | Forward and reverse delay moved by the same amount in opposite directions at the same moment: the capture clock was stepped (e.g. phc2sys or NTP on the capturing host), not the network. |
+| `RELATION_CAPTURE_CLOCK` | info | How the capture clock relates to this PTP time: on the PTP timescale, on UTC derived from it (offset −currentUtcOffset), or not aligned; plus its drift in ppm. |
+| `RELATION_NO_T1` | info | Two-step Sync without any Follow_Up stream: no t1 to compare with the capture time. |
+
+## A10 `correction`
+
+correctionField per stream of Sync, Follow_Up, Delay_Resp, two-step Pdelay_Resp and Pdelay_Resp_Follow_Up
+(one-step Pdelay_Resp carries the responder turnaround there and is judged by A8).
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `CORRECTION_PRESENT` | info | Non-zero correctionField: transparent clocks or path corrections between the sender and the capture point (minimum, median, maximum). |
+| `CORRECTION_NEGATIVE` | info | Negative correctionField (asymmetry correction, or a sender error). |
+| `CORRECTION_INVALID` | warning | correctionField beyond ±1 s: not a residence or path delay; corrupted or misused field. |
+| `CORRECTION_STEP` | warning | The correctionField level changed and stayed (transparent clocks or route changed); same step rule as A9 with a 1 µs floor. |
+
+## A11 `capture_quality`
+
+Judges the file, not port sessions: the result is the **Quality** line of the report header (timestamp
+resolution, time order, silence, drops, and the Sync interval jitter of the steadiest Sync stream as a
+yardstick for the timing results).
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `CAPTURE_RESOLUTION_COARSE` | info | Capture timestamps of 1 µs or coarser: timing below that cannot be resolved (`tcpdump --time-stamp-precision=nano` gives ns). |
+| `CAPTURE_NON_MONOTONIC` | info | PTP frames with a timestamp earlier than the frame before them; usual for software timestamps of sent vs received frames. |
+| `CAPTURE_SILENCE` | warning | No PTP frame at all for longer than max(1 s, 3 Sync or Announce intervals): capture stopped, host stalled or every sender silent. |
+| `CAPTURE_DROPS` | warning | The capture tool reports dropped packets (pcapng interface statistics): missing messages may be capture losses, not network losses. |
+
+## Episodes and incidents
+
+Findings say what is wrong with the protocol; episodes say **when the timing left its own norm and for how
+long**, also below the protocol thresholds. Episodes do not change check statuses.
+
+- **Inputs.** Metric series from the analyzers (one sample per message) and point events behind protocol
+  findings at warning or above (one per sequence gap, missing response, pause, Announce condition, ...).
+
+  | Metric | Level | From | What it measures |
+  |---|---|---|---|
+  | `tx_timing` | L1 | A5 | How much longer than nominal a Sync interval was, from t1 (sender irregularity). |
+  | `rx_timing` | L3 | A5 | How much longer than nominal an interval was at the capture point (Announce, and Sync without t1). |
+  | `delta_fwd` | L3 | A9 | Forward delay variation (detrended residual). |
+  | `delta_rev` | L3 | A9 | Reverse delay variation (detrended residual). |
+  | `fup_delay` | L2 | A6 | Follow_Up delay after its Sync. |
+  | `dreq_gap` | L2 | A7 | Gap between Delay_Req transmissions of a slave. |
+  | `dresp_turnaround` | L2 | A7 | Delay_Resp response time at the capture point. |
+  | `pdelay_turnaround` | L2 | A8 | Pdelay_Resp response time at the capture point. |
+  | `pdelay_responder` | L2 | A8 | Responder turnaround t3 − t2. |
+  | `correction` | L1 | A10 | correctionField (streams where it is not always 0). |
+
+- **Baseline.** Median and median absolute deviation (MAD) of the whole series: the healthy majority of the
+  capture defines the norm, so a short problem does not raise it. Series with fewer than 30 samples are not
+  evaluated. A problem lasting more than half the capture becomes the norm; only the protocol checks catch it.
+- **Anomaly.** A deviation larger than max(k × MAD, absolute floor, fraction of the nominal interval,
+  4 × timestamp resolution), above the median for delays and gaps, on either side for delay variation and
+  correctionField.
+- **Episode.** Anomalies of one series closer than max(2 s, 16 nominal intervals) form one episode; it extends
+  over neighbouring samples above half the threshold. Point events of one code and subject merge the same way.
+- **Severity.** A single anomaly is `info` (a one-off spike); two or more anomalies, or a protocol finding at
+  warning or above of the same port session inside the episode, make it a `warning`. Episodes are never
+  errors.
+- **Incident.** Warning episodes of any metric and stream closer than 2 s form one incident; an info episode
+  joins only if it lies inside the incident (spikes never stretch an incident); the remaining info episodes
+  form info incidents. Incidents at or above `--fail-on` set exit code 1 (so only with `--fail-on warning`).
+- **Parameters.** Built into every profile and overridable in TOML (`[episodes]`, `[episodes.<metric>]`, see
+  the README). Built-in values, calibrated on the lab corpus with software timestamping and checked on a
+  held-out corpus:
+
+  | Metric | k | Floor |
+  |---|---|---|
+  | `tx_timing` | 10 | 5 ms or 0.1 interval |
+  | `rx_timing` | 10 | 5 ms |
+  | `delta_fwd`, `delta_rev` | 10 | 1 ms |
+  | `fup_delay`, `dresp_turnaround`, `pdelay_turnaround` | 10 | 3 ms |
+  | `pdelay_responder` | 10 | 1 ms |
+  | `dreq_gap` | 2.6 | 1.3 intervals (≈ 2.3 T above the median, as A7) |
+  | `correction` | 10 | 100 µs |

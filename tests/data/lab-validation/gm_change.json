@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "scenario": "gm_change",
+  "description": "Better GM (priority2 100) appears at 20 s and disappears at 40 s",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "2e:0a:ea:a4:e8:88",
+      "clock_identity": "2e0aea.fffe.a4e888",
+      "port_identity": "2e0aea.fffe.a4e888-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "9a:9f:f0:70:72:60",
+      "clock_identity": "9a9ff0.fffe.707260",
+      "port_identity": "9a9ff0.fffe.707260-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "gm2",
+      "role": "grandmaster",
+      "netns": "pl-gm2",
+      "interface": "eth0",
+      "mac": "6e:64:45:b9:b0:b3",
+      "clock_identity": "6e6445.fffe.b9b0b3",
+      "port_identity": "6e6445.fffe.b9b0b3-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "gm_appear",
+      "node": "gm2",
+      "start_ns": 1796947079343542713,
+      "end_ns": 1796947079852160735,
+      "method": "native_ptp4l_start",
+      "params": {
+        "priority2": 100,
+        "note": "better priority2 than gm (128) \u2192 BMCA selects gm2"
+      },
+      "expected_hypotheses": [
+        "source"
+      ],
+      "start_offset_s": 20.223498,
+      "end_offset_s": 20.732116,
+      "duration_s": 0.508618,
+      "start_utc": "2026-12-10T23:57:59.343542713Z",
+      "end_utc": "2026-12-10T23:57:59.852160735Z"
+    },
+    {
+      "id": "e2",
+      "kind": "gm_disappear",
+      "node": "gm2",
+      "start_ns": 1796947099343551182,
+      "end_ns": 1796947099359039707,
+      "method": "native_ptp4l_stop",
+      "params": {
+        "note": "slave returns to gm after announceReceiptTimeout"
+      },
+      "expected_hypotheses": [
+        "source"
+      ],
+      "start_offset_s": 40.223506,
+      "end_offset_s": 40.238995,
+      "duration_s": 0.015489,
+      "start_utc": "2026-12-10T23:58:19.343551182Z",
+      "end_utc": "2026-12-10T23:58:19.359039707Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "source"
+    ],
+    "acceptable": [],
+    "affected_streams": [
+      "2e0aea.fffe.a4e888-1",
+      "6e6445.fffe.b9b0b3-1"
+    ],
+    "unaffected_streams": [],
+    "signature": "grandmasterIdentity change gm\u2192gm2 at ~20 s and back at ~40 s; slave Delay_Req answered by the selected master; former GM becomes a slave while gm2 is active",
+    "notes": ""
+  },
+  "observations": [
+    {
+      "t_ns": 1796947079732660796,
+      "node": "gm",
+      "text": "ptp4l[490.048]: gm port 1 (eth0): new foreign master 6e6445.fffe.b9b0b3-1",
+      "offset_s": 20.612616
+    },
+    {
+      "t_ns": 1796947079732693562,
+      "node": "slave",
+      "text": "ptp4l[490.048]: slave port 1 (eth0): new foreign master 6e6445.fffe.b9b0b3-1",
+      "offset_s": 20.612649
+    },
+    {
+      "t_ns": 1796947079982725762,
+      "node": "gm",
+      "text": "ptp4l[490.298]: gm selected best master clock 6e6445.fffe.b9b0b3",
+      "offset_s": 20.862681
+    },
+    {
+      "t_ns": 1796947079982768567,
+      "node": "gm",
+      "text": "ptp4l[490.298]: gm port 1 (eth0): MASTER to PASSIVE on RS_PASSIVE",
+      "offset_s": 20.862724
+    },
+    {
+      "t_ns": 1796947079982800341,
+      "node": "slave",
+      "text": "ptp4l[490.298]: slave selected best master clock 6e6445.fffe.b9b0b3",
+      "offset_s": 20.862756
+    },
+    {
+      "t_ns": 1796947099667626037,
+      "node": "gm",
+      "text": "ptp4l[509.983]: gm port 1 (eth0): PASSIVE to MASTER on ANNOUNCE_RECEIPT_TIMEOUT_EXPIRES",
+      "offset_s": 40.547581
+    },
+    {
+      "t_ns": 1796947099674338405,
+      "node": "slave",
+      "text": "ptp4l[509.989]: slave port 1 (eth0): UNCALIBRATED to LISTENING on ANNOUNCE_RECEIPT_TIMEOUT_EXPIRES",
+      "offset_s": 40.554294
+    },
+    {
+      "t_ns": 1796947099793729518,
+      "node": "slave",
+      "text": "ptp4l[510.109]: slave selected best master clock 2e0aea.fffe.a4e888",
+      "offset_s": 40.673685
+    },
+    {
+      "t_ns": 1796947099793759338,
+      "node": "slave",
+      "text": "ptp4l[510.109]: slave port 1 (eth0): LISTENING to UNCALIBRATED on RS_SLAVE",
+      "offset_s": 40.673715
+    }
+  ],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1523",
+    "python": "3.13.18",
+    "seed": "20261211",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)",
+    "scheduling": "grandmaster ptp4l SCHED_FIFO 50; slaves SCHED_OTHER unless stated"
+  },
+  "pcap": {
+    "file": "gm_change.pcap",
+    "sha256": "c3f79dcec167f6ffac389e434426290d5337826bcb972d686663fa20e2b04a6c",
+    "frames": 4313,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796947059120044695,
+    "last_ns": 1796947119091544540,
+    "first_utc": "2026-12-10T23:57:39.120044695Z",
+    "duration_s": 59.9715
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "4313 PTP / 4313 frames; {'ANNOUNCE': 480, 'DELAY_REQ': 961, 'DELAY_RESP': 960, 'FOLLOW_UP': 956, 'SYNC': 956}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 4313} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.603 ms (nominal 62.5)"
+      },
+      {
+        "name": "rate.sync.gm2",
+        "passed": true,
+        "detail": "median Sync gap 62.597 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 1.813 ms at +53.883 s (frame 3885) \u2264 10.0 ms"
+      },
+      {
+        "name": "unplanned.sync_rx.gm2",
+        "passed": true,
+        "detail": "gm2 Sync rx |gap-nominal| max outside windows 0.646 ms at +37.263 s (frame 2692) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 311 inside"
+      },
+      {
+        "name": "e1.first_announce",
+        "passed": true,
+        "detail": "first gm2 Announce 388.9 ms after ptp4l start"
+      },
+      {
+        "name": "e1.slave_follows",
+        "passed": true,
+        "detail": "Delay_Resp to slave after the event come from ['2e0aea.fffe.a4e888-1', '6e6445.fffe.b9b0b3-1']"
+      },
+      {
+        "name": "e2.silent",
+        "passed": true,
+        "detail": "last gm2 frame -18.0 ms relative to stop"
+      },
+      {
+        "name": "e2.slave_returns",
+        "passed": true,
+        "detail": "slave answered by gm again 547.6 ms after stop"
+      }
+    ]
+  }
+}

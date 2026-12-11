@@ -4,6 +4,7 @@ Capture   peer_delay_gptp.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
 Period    2026-11-30T00:53:20.000000000Z -> 2026-11-30T00:53:24.875052000Z (4.875 s)
 Frames    115 total, 115 PTP, 0 not analysed
 Profile   gptp (assumed for domain 0): L2 transport, peer-to-peer delay mechanism, majorSdoId 1, domain 0 (profile default), destination 01:80:c2:00:00:0e; but unexpected destination 01:1b:19:00:00:00
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 0 ns (MAD)
 
 Messages ----------------------------------------------------------------------
   Announce 5, Sync 40, Follow_Up 40, Pdelay_Req 10, Pdelay_Resp 10, Pdelay_Resp_Follow_Up 10
@@ -32,8 +33,10 @@ Domain 0  master/peer 001b19.fffe.000001-1  majorSdoId 1
   intervals    PASS  Sync 125 ms: capture ±0 ns, PTP ±0 ns p99; Announce 1.000 s: capture ±0 ns p99
   two_step     PASS  two-step, 40/40 Follow_Up, delay p50 40 µs p99 40 µs
   delay_p2p    PASS  Pdelay_Req 5 (log 0 declared) -> 020000.fffe.000011-1, 5/5 answered, response p99 150 µs, turnaround p50 150 µs
+  capture_relation PASS  delta_fwd Sync: MAD 0 ns, p99 0 ns, drift +0.000 ppm
+  correction   PASS  Sync/Pdelay_Resp/Follow_Up/Pdelay_Resp_Follow_Up: always 0
 Domain 0  peer 020000.fffe.000011-1  majorSdoId 1
-  all checks PASS (addressing, sequence, delay_p2p)
+  all checks PASS (addressing, sequence, delay_p2p, correction)
 
 Findings (>= warning) ---------------------------------------------------------
   WARNING ADDR_DESTINATION_UNEXPECTED  port 001b19.fffe.000001-1: Sync, Follow_Up, Announce sent to group address 01:1b:19:00:00:00; gptp uses 01:80:c2:00:00:0e

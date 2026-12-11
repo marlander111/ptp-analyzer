@@ -129,7 +129,8 @@ v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-nod
 | P1 | Package skeleton, CI, test corpus, test builders | done |
 | P2 | pcap/pcapng reader, PTP decoder, message inventory | done |
 | P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges), profiles | done |
-| P4 | Capture-time analysis, episodes, fault-location hypotheses | next |
+| P4a | Capture-time analysis (A9–A11), episodes and incidents | done |
+| P4b | Fault-location hypotheses, `--capture-point` | next |
 | P5 | Text and JSON reports, full command line | planned |
 | P6 | Release 2.0.0, removal of v1 | planned |
 
@@ -152,10 +153,24 @@ behind it; sessions where every check passes are folded into one line:
 | `two_step` | Sync and Follow_Up pairing |
 | `delay_e2e` | Delay_Req / Delay_Resp: missing or late answers, slave transmission pauses and rate |
 | `delay_p2p` | Pdelay exchanges: missing answers, several responders, turnaround |
+| `capture_relation` | Forward and reverse delay against the capture clock: variation, persistent steps (route change or capture-clock step), how the capture clock relates to PTP time |
+| `correction` | correctionField: transparent clocks on the path, implausible values, level changes |
+
+The **Quality** line of the header judges the capture itself (`capture_quality`): timestamp resolution,
+timestamps out of order, periods without any PTP frame, drops reported by the capture tool.
+
+The **Incidents** section answers *when and for how long*: every series of timing values (Sync and Announce
+intervals, forward and reverse delay variation, Follow_Up delay, Delay_Req gaps, response times,
+correctionField) is compared with the capture's own norm (median and MAD), and every occurrence behind a
+protocol finding (sequence gap, missing response, grandmaster in holdover, ...) is placed on the time line.
+Deviations close in time form episodes, episodes close in time form incidents with start, end, duration,
+the streams involved and the worst value with its frame. A single deviating message is a short spike
+(info); two or more, or one that coincides with a protocol problem, make a warning. Incidents are listed
+before the inventory; spikes are only counted there and shown with `-v`.
 
 ```
 pip install -e .
-ptp-analyzer capture.pcapng                        # inventory, checks and findings
+ptp-analyzer capture.pcapng                        # incidents, inventory, checks and findings
 ptp-analyzer capture.pcap -v                       # everything expanded, info findings, all evidence frames
 ptp-analyzer capture.pcap -q                       # failing checks, warnings, errors and the result only
 ptp-analyzer capture.pcap --only sequence,two_step # selected checks
@@ -181,9 +196,16 @@ degraded = [150, 160, 165, 248]
 [rates.sync]
 min = -5
 max = -4
+
+[episodes]
+merge_intervals = 32      # anomalies closer than 32 intervals form one episode
+
+[episodes.delta_fwd]
+floor_us = 300            # forward delay deviations from 300 µs count (default 1 ms)
 ```
 
-Exit codes: 0 no findings at or above `--fail-on` (default `error`), 1 findings, 2 usage error or unreadable
+Exit codes: 0 no findings or incidents at or above `--fail-on` (default `error`; incidents are at most
+warnings), 1 findings or incidents, 2 usage error or unreadable
 input (including an invalid profile file), 3 internal error. A damaged capture is analysed up to the damage
 and reported. Finding codes, their severity and the check statuses are listed in
 [`docs/findings.md`](docs/findings.md).
@@ -225,6 +247,9 @@ v2 is tested against captures of real PTP traffic, not only against synthetic da
   with a ground-truth JSON describing injected faults and their time windows: healthy G.8275.1, frozen or
   CPU-starved slave, slave receive stalls, forward and reverse path congestion, grandmaster degradation
   and change, sequence loss, mirror port with three slaves, UDP over IPv4/IPv6, G.8275.2 unicast, gPTP.
+- `tests/data/lab-validation/`: a second recording of `healthy` and the nine fault scenarios with another
+  generator seed (20261211). It is never used to tune episode thresholds; the tests check that episodes
+  found on it match its ground truth as well as on the main corpus.
 - `tests/data/public/`: reference captures from the tcpdump test suite (with expected decodes) and the v1
   example; sources, licences and checksums in [`SOURCES.md`](tests/data/public/SOURCES.md).
 - `tests/builders/`: a test-only encoder and capture writer producing edge cases (VLAN stacks, IPv6
@@ -236,13 +261,15 @@ The corpus can be regenerated and verified with the tools in [`tools/lab/`](tool
 ```
 sudo python3 tools/lab/generate.py --out tests/data/lab        # Linux, root, linuxptp, tcpdump
 python3 tools/lab/verify.py tests/data/lab                      # any system
+sudo python3 tools/lab/generate.py --out tests/data/lab-validation --seed 20261211 \
+    --scenario healthy --scenario slave_freeze ...              # held-out set (10 scenarios)
 ```
 
 ## Repository layout
 
 ```
 src/ptp_analyzer/     v2 package (in development)
-docs/                 v2 reference documents (finding codes)
+docs/                 v2 reference documents (finding codes, episodes)
 tests/                v2 tests, test builders and test data
 tools/lab/            generator and verifier of the lab corpus
 PtpAnalyzer.py        v1 entry point

@@ -102,6 +102,24 @@ class FindingCode(StrEnum):
     PDELAY_TURNAROUND_NEGATIVE = "PDELAY_TURNAROUND_NEGATIVE"
     PDELAY_REQ_GAP = "PDELAY_REQ_GAP"
 
+    # -- A9 capture_relation ---------------------------------------------------
+    RELATION_PATH_STEP = "RELATION_PATH_STEP"
+    RELATION_CAPTURE_CLOCK_STEP = "RELATION_CAPTURE_CLOCK_STEP"
+    RELATION_CAPTURE_CLOCK = "RELATION_CAPTURE_CLOCK"
+    RELATION_NO_T1 = "RELATION_NO_T1"
+
+    # -- A10 correction --------------------------------------------------------
+    CORRECTION_PRESENT = "CORRECTION_PRESENT"
+    CORRECTION_NEGATIVE = "CORRECTION_NEGATIVE"
+    CORRECTION_INVALID = "CORRECTION_INVALID"
+    CORRECTION_STEP = "CORRECTION_STEP"
+
+    # -- A11 capture_quality ---------------------------------------------------
+    CAPTURE_RESOLUTION_COARSE = "CAPTURE_RESOLUTION_COARSE"
+    CAPTURE_NON_MONOTONIC = "CAPTURE_NON_MONOTONIC"
+    CAPTURE_SILENCE = "CAPTURE_SILENCE"
+    CAPTURE_DROPS = "CAPTURE_DROPS"
+
     @property
     def severity(self) -> Severity:
         return _SEVERITY[self]
@@ -186,4 +204,16 @@ _SEVERITY: dict[FindingCode, Severity] = {
     FindingCode.PDELAY_RESP_LATE: Severity.WARNING,
     FindingCode.PDELAY_TURNAROUND_NEGATIVE: Severity.WARNING,
     FindingCode.PDELAY_REQ_GAP: Severity.WARNING,
+    FindingCode.RELATION_PATH_STEP: Severity.WARNING,
+    FindingCode.RELATION_CAPTURE_CLOCK_STEP: Severity.WARNING,
+    FindingCode.RELATION_CAPTURE_CLOCK: Severity.INFO,
+    FindingCode.RELATION_NO_T1: Severity.INFO,
+    FindingCode.CORRECTION_PRESENT: Severity.INFO,
+    FindingCode.CORRECTION_NEGATIVE: Severity.INFO,
+    FindingCode.CORRECTION_INVALID: Severity.WARNING,
+    FindingCode.CORRECTION_STEP: Severity.WARNING,
+    FindingCode.CAPTURE_RESOLUTION_COARSE: Severity.INFO,
+    FindingCode.CAPTURE_NON_MONOTONIC: Severity.INFO,
+    FindingCode.CAPTURE_SILENCE: Severity.WARNING,
+    FindingCode.CAPTURE_DROPS: Severity.WARNING,
 }

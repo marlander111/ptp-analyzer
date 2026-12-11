@@ -16,6 +16,12 @@ Example::
     min = -5
     max = -4
 
+    [episodes]
+    merge_intervals = 32
+
+    [episodes.delta_fwd]
+    floor_us = 800
+
 Every problem is reported as :class:`ProfileFileError` naming the file, the key and the reason.
 """
 
@@ -28,6 +34,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from ptp_analyzer.capture.decap import Transport
+from ptp_analyzer.model.series import Metric
 from ptp_analyzer.profiles.builtin import (
     CLOCK_CLASS_MAX,
     DOMAIN_MAX,
@@ -45,6 +52,7 @@ from ptp_analyzer.profiles.builtin import (
     profile_by_name,
     profile_names,
 )
+from ptp_analyzer.profiles.episode_policy import MetricPolicy
 
 MAX_FILE_SIZE = 64 * 1024
 _MAC_PATTERN = re.compile(r"[0-9a-f]{2}(?::[0-9a-f]{2}){5}")
@@ -59,6 +67,14 @@ _CATEGORIES = ("locked", "holdover", "degraded", "default")
 _RATE_KEYS = ("min", "max", "default")
 RECEIPT_TIMEOUT_MAX = 255
 """announceReceiptTimeout is an UInteger8."""
+_NS_PER_US = 1_000
+_NS_PER_MS = 1_000_000
+EPISODE_MS_MAX = 3_600_000
+"""Merge and incident gaps up to one hour."""
+FLOOR_US_MAX = 10_000_000
+"""Absolute floors up to 10 s."""
+_EPISODE_KEYS = ("min_samples", "merge_intervals", "merge_min_ms", "release", "incident_gap_ms")
+_METRIC_KEYS = ("k", "floor_us", "floor_intervals")
 
 
 class ProfileFileError(ValueError):
@@ -216,6 +232,61 @@ def _rates(profile: Profile, value: object) -> object:
     return MessageRates(**ranges)
 
 
+def _positive(key: str, value: object, high: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise _FieldError(key, f"expected a number, got {_type_name(value)}")
+    if not 0.0 <= float(value) <= high:
+        raise _FieldError(key, f"{value} is outside 0..{high:g}")
+    return float(value)
+
+
+def _metric_policy(key: str, base: MetricPolicy, value: object) -> MetricPolicy:
+    table = _table(key, value)
+    _unknown_keys(key + ".", table, _METRIC_KEYS)
+    k = _positive(f"{key}.k", table["k"], 1_000.0) if "k" in table else base.k
+    if k == 0:
+        raise _FieldError(f"{key}.k", "must be above 0")
+    floor_ns = (
+        _integer(f"{key}.floor_us", table["floor_us"], 0, FLOOR_US_MAX) * _NS_PER_US
+        if "floor_us" in table
+        else base.floor_ns
+    )
+    intervals = (
+        _positive(f"{key}.floor_intervals", table["floor_intervals"], 1_000.0)
+        if "floor_intervals" in table
+        else base.floor_intervals
+    )
+    return MetricPolicy(k, floor_ns, intervals)
+
+
+def _episodes(profile: Profile, value: object) -> object:
+    table = _table("episodes", value)
+    metrics = tuple(metric.value for metric in Metric)
+    _unknown_keys("episodes.", table, (*_EPISODE_KEYS, *metrics))
+    policy = profile.episodes
+    changes: dict[str, object] = {}
+    if "min_samples" in table:
+        changes["min_samples"] = _integer("episodes.min_samples", table["min_samples"], 3, 1_000_000)
+    if "merge_intervals" in table:
+        changes["merge_intervals"] = _integer("episodes.merge_intervals", table["merge_intervals"], 1, 100_000)
+    if "merge_min_ms" in table:
+        changes["merge_min_ns"] = (
+            _integer("episodes.merge_min_ms", table["merge_min_ms"], 0, EPISODE_MS_MAX) * _NS_PER_MS
+        )
+    if "release" in table:
+        changes["release"] = _fraction("episodes.release", table["release"], inclusive_one=True)
+    if "incident_gap_ms" in table:
+        changes["incident_gap_ns"] = (
+            _integer("episodes.incident_gap_ms", table["incident_gap_ms"], 0, EPISODE_MS_MAX) * _NS_PER_MS
+        )
+    policy = dataclasses.replace(policy, **changes)  # type: ignore[arg-type]
+    for metric in Metric:
+        if metric.value in table:
+            key = f"episodes.{metric.value}"
+            policy = policy.with_metric(metric, _metric_policy(key, policy.metric(metric), table[metric.value]))
+    return policy
+
+
 def _simple(key: str, parse: Callable[[str, object], object]) -> Callable[[Profile, object], object]:
     return lambda _profile, value: parse(key, value)
 
@@ -239,6 +310,7 @@ _FIELDS: dict[str, Callable[[Profile, object], object]] = {
     ),
     "clock_classes": _clock_classes,
     "rates": _rates,
+    "episodes": _episodes,
 }
 _ALLOWED = ("base", *_FIELDS)
 

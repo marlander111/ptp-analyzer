@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "scenario": "path_reverse",
+  "description": "Bursty cross-traffic congests the slave\u2192GM1 uplink (tbf) between 20 s and 40 s",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24,
+    25
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm1",
+      "role": "grandmaster",
+      "netns": "pl-gm1",
+      "interface": "eth0",
+      "mac": "4e:56:01:98:5f:10",
+      "clock_identity": "4e5601.fffe.985f10",
+      "port_identity": "4e5601.fffe.985f10-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "noise_a",
+      "role": "traffic",
+      "netns": "pl-noise_a",
+      "interface": "eth0",
+      "mac": "26:52:65:9c:12:e1",
+      "clock_identity": null,
+      "port_identity": null,
+      "domain": null,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "ce:03:b7:2b:8f:69",
+      "clock_identity": "ce03b7.fffe.2b8f69",
+      "port_identity": "ce03b7.fffe.2b8f69-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "gm2",
+      "role": "grandmaster",
+      "netns": "pl-gm2",
+      "interface": "eth0",
+      "mac": "9e:c5:a7:c1:28:69",
+      "clock_identity": "9ec5a7.fffe.c12869",
+      "port_identity": "9ec5a7.fffe.c12869-1",
+      "domain": 25,
+      "ip": null
+    },
+    {
+      "name": "noise_b",
+      "role": "traffic",
+      "netns": "pl-noise_b",
+      "interface": "eth0",
+      "mac": "8a:eb:d3:ca:0e:47",
+      "clock_identity": null,
+      "port_identity": null,
+      "domain": null,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "reverse_congestion",
+      "node": "uplink",
+      "start_ns": 1796946942661628060,
+      "end_ns": 1796946962349838460,
+      "method": "native_tbf",
+      "params": {
+        "shaped_interface": "sw:upB",
+        "tbf": {
+          "rate": "10mbit",
+          "burst": "10kb",
+          "latency": "15ms"
+        },
+        "traffic_source": "noise_b",
+        "traffic_destination_mac": "4e:56:01:98:5f:10",
+        "bursts": [
+          {
+            "start_ns": 1796946942661628060,
+            "end_ns": 1796946942901694440
+          },
+          {
+            "start_ns": 1796946943808606586,
+            "end_ns": 1796946943884741292
+          },
+          {
+            "start_ns": 1796946944222631436,
+            "end_ns": 1796946944327747926
+          },
+          {
+            "start_ns": 1796946945476606056,
+            "end_ns": 1796946945596624546
+          },
+          {
+            "start_ns": 1796946946169529509,
+            "end_ns": 1796946946341575946
+          },
+          {
+            "start_ns": 1796946947279620881,
+            "end_ns": 1796946947413722585
+          },
+          {
+            "start_ns": 1796946948027606859,
+            "end_ns": 1796946948262585256
+          },
+          {
+            "start_ns": 1796946948863610899,
+            "end_ns": 1796946949093779601
+          },
+          {
+            "start_ns": 1796946950180678200,
+            "end_ns": 1796946950415614457
+          },
+          {
+            "start_ns": 1796946951555609943,
+            "end_ns": 1796946951803634085
+          },
+          {
+            "start_ns": 1796946952649664890,
+            "end_ns": 1796946952741578222
+          },
+          {
+            "start_ns": 1796946953177608854,
+            "end_ns": 1796946953277632546
+          },
+          {
+            "start_ns": 1796946954087664650,
+            "end_ns": 1796946954292758955
+          },
+          {
+            "start_ns": 1796946954959605903,
+            "end_ns": 1796946955100785342
+          },
+          {
+            "start_ns": 1796946955453560584,
+            "end_ns": 1796946955512391527
+          },
+          {
+            "start_ns": 1796946955820614581,
+            "end_ns": 1796946955966799518
+          },
+          {
+            "start_ns": 1796946957095613406,
+            "end_ns": 1796946957266805568
+          },
+          {
+            "start_ns": 1796946958432655931,
+            "end_ns": 1796946958638854721
+          },
+          {
+            "start_ns": 1796946959633604212,
+            "end_ns": 1796946959866815296
+          },
+          {
+            "start_ns": 1796946961037574638,
+            "end_ns": 1796946961282623637
+          },
+          {
+            "start_ns": 1796946962100636641,
+            "end_ns": 1796946962299838460
+          }
+        ],
+        "affected_master": "4e5601.fffe.985f10-1",
+        "unaffected_master": "9ec5a7.fffe.c12869-1"
+      },
+      "expected_hypotheses": [
+        "path_reverse"
+      ],
+      "start_offset_s": 20.263176,
+      "end_offset_s": 39.951387,
+      "duration_s": 19.68821,
+      "start_utc": "2026-12-10T23:55:42.661628060Z",
+      "end_utc": "2026-12-10T23:56:02.349838460Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "path_reverse"
+    ],
+    "acceptable": [
+      "master_overload"
+    ],
+    "affected_streams": [
+      "ce03b7.fffe.2b8f69-1"
+    ],
+    "unaffected_streams": [
+      "4e5601.fffe.985f10-1",
+      "9ec5a7.fffe.c12869-1"
+    ],
+    "signature": "\u0394_rev excursions and longer Delay_Resp turnaround while \u0394_fwd and Sync reception stay regular; Delay_Req transmission regular",
+    "notes": "Real kernel queueing: tbf 10 Mbit/s on the uplink egress towards GM1, bursty L2 cross-traffic from noise_b. Delay_Req may be dropped (\u2192 missing Delay_Resp)."
+  },
+  "observations": [],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1523",
+    "python": "3.13.18",
+    "seed": "20261211",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)",
+    "scheduling": "grandmaster ptp4l SCHED_FIFO 50; slaves SCHED_OTHER unless stated"
+  },
+  "pcap": {
+    "file": "path_reverse.pcap",
+    "sha256": "ad9fbada01e2c48e7467aa6c742d6ef3337eb62df96939b7b4a13e4ceeda1f5f",
+    "frames": 6699,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796946922398451831,
+    "last_ns": 1796946982369041333,
+    "first_utc": "2026-12-10T23:55:22.398451831Z",
+    "duration_s": 59.97059
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "6699 PTP / 6699 frames; {'ANNOUNCE': 959, 'DELAY_REQ': 954, 'DELAY_RESP': 954, 'FOLLOW_UP': 1916, 'SYNC': 1916}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 6699} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24, 25] (expected [24, 25])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "1 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm1",
+        "passed": true,
+        "detail": "median Sync gap 62.585 ms (nominal 62.5)"
+      },
+      {
+        "name": "rate.sync.gm2",
+        "passed": true,
+        "detail": "median Sync gap 62.583 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm1",
+        "passed": true,
+        "detail": "gm1 Sync rx |gap-nominal| max outside windows 0.835 ms at +53.112 s (frame 5944) \u2264 10.0 ms"
+      },
+      {
+        "name": "unplanned.sync_rx.gm2",
+        "passed": true,
+        "detail": "gm2 Sync rx |gap-nominal| max outside windows 0.775 ms at +7.691 s (frame 866) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      },
+      {
+        "name": "e1.delta_rev",
+        "passed": true,
+        "detail": "\u0394_rev residual max inside 22881 \u00b5s, outside p99 29 \u00b5s"
+      },
+      {
+        "name": "e1.dresp_turnaround",
+        "passed": true,
+        "detail": "Delay_Resp turnaround max inside 22.963 ms, outside p99 0.105 ms"
+      },
+      {
+        "name": "e1.delta_fwd_ok",
+        "passed": true,
+        "detail": "\u0394_fwd residual max inside 61 \u00b5s \u2264 200"
+      },
+      {
+        "name": "e1.dreq_tx_ok",
+        "passed": true,
+        "detail": "Delay_Req max gap inside 124.8 ms \u2264 127.5"
+      }
+    ]
+  }
+}

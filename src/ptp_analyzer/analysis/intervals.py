@@ -33,8 +33,10 @@ from ptp_analyzer.analysis.evidence import (
 )
 from ptp_analyzer.analysis.labels import stream_label
 from ptp_analyzer.analysis.matching import Event, match_by_sequence, partner_stream
+from ptp_analyzer.analysis.subjects import point_event, stream_subject
 from ptp_analyzer.codec.enums import Flag, MessageType
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.series import Metric, MetricSeries, PointEvent
 from ptp_analyzer.model.time import format_duration
 from ptp_analyzer.profiles.builtin import DEFAULT_E2E, Profile, RateKind
 from ptp_analyzer.streams.builder import StreamSet
@@ -188,6 +190,8 @@ class IntervalsAnalyzer:
     def analyze(self, context: AnalysisContext) -> AnalyzerResult:
         findings: list[Finding] = []
         checks: list[CheckResult] = []
+        series: list[MetricSeries] = []
+        events: list[PointEvent] = []
         for port in context.topology.ports:
             streams = [stream for stream in port.streams if stream.key.message_type in _KINDS]
             if not streams:
@@ -201,13 +205,18 @@ class IntervalsAnalyzer:
                 own.extend(self._declared(stream, segments, assigned))
                 origins = origin_times(stream, context.streams)
                 others = _other_senders(context, port, stream.key.message_type)
+                stream_timings = []
                 for segment in segments:
                     timing = measure_stream(stream, origins, profile, segment)
-                    timings.append(timing)
-                    own.extend(self._timing_findings(timing, profile, others))
+                    stream_timings.append(timing)
+                    timing_findings = list(self._timing_findings(timing, profile, others))
+                    own.extend(timing_findings)
+                    events.extend(_timing_events(timing, timing_findings, others))
+                timings.extend(stream_timings)
+                series.extend(_lateness_series(stream, stream_timings))
             findings.extend(own)
             checks.append(self._check(port, timings, own))
-        return AnalyzerResult(tuple(findings), tuple(checks))
+        return AnalyzerResult(tuple(findings), tuple(checks), tuple(series), tuple(events))
 
     def _check(self, port: PortActivity, timings: list[StreamTiming], own: list[Finding]) -> CheckResult:
         measured = [timing for timing in timings if timing.nominal is not None and timing.capture.count]
@@ -350,6 +359,82 @@ class IntervalsAnalyzer:
             outliers=len(positions),
             intervals=deviations.count,
             worst_ns=deviations.values[worst],
+        )
+
+
+_EVENT_CODES = (
+    FindingCode.INTERVAL_GAP_TIMEOUT,
+    FindingCode.INTERVAL_CAPTURE_OUTLIERS,
+    FindingCode.INTERVAL_PTP_OUTLIERS,
+    FindingCode.INTERVAL_PTP_NONCOMPLIANT,
+)
+
+
+def _timing_events(timing: StreamTiming, findings: list[Finding], others: list[Stream]) -> Iterator[PointEvent]:
+    """One event per outage and per interval outlier behind the timing findings of one segment."""
+    reported = {finding.code for finding in findings} & set(_EVENT_CODES)
+    if not reported:
+        return
+    stream = timing.stream
+    subject = stream_subject(stream.key)
+    frames, times = stream.frame_no, stream.capture_ns
+    nominal = timing.nominal
+    if FindingCode.INTERVAL_GAP_TIMEOUT in reported:
+        for i in timing.pauses:
+            if not _covered(times[i - 1], times[i], others):
+                yield point_event(
+                    FindingCode.INTERVAL_GAP_TIMEOUT,
+                    subject,
+                    times[i],
+                    frames[i],
+                    nominal_ns=nominal,
+                    value=times[i] - times[i - 1],
+                    start_ns=times[i - 1],
+                )
+    if FindingCode.INTERVAL_CAPTURE_OUTLIERS in reported:
+        for position in timing.capture.outliers:
+            i = timing.capture.indices[position]
+            yield point_event(
+                FindingCode.INTERVAL_CAPTURE_OUTLIERS,
+                subject,
+                times[i],
+                frames[i],
+                nominal_ns=nominal,
+                value=timing.capture.values[position],
+            )
+    ptp = timing.ptp
+    for code in (FindingCode.INTERVAL_PTP_OUTLIERS, FindingCode.INTERVAL_PTP_NONCOMPLIANT):
+        if code in reported and ptp is not None:
+            for position in ptp.outliers:
+                i = ptp.indices[position]
+                yield point_event(code, subject, times[i], frames[i], nominal_ns=nominal, value=ptp.values[position])
+
+
+def _lateness_series(stream: Stream, timings: list[StreamTiming]) -> Iterator[MetricSeries]:
+    """How much longer than nominal each interval was: L1 from t1 (Sync with origin times), L3 from capture
+    times (Announce, and Sync without t1; A9 describes the reception of Sync with t1).
+
+    Only intervals between consecutively numbered messages count; pauses beyond the receipt timeout are outages
+    (reported as gap timeouts), not lateness. A late message yields one long interval and one short one; only
+    the long one is anomalous, so a single late message is a single anomaly.
+    """
+    measured = [timing for timing in timings if timing.nominal is not None]
+    if not measured:
+        return
+    nominal = median([timing.nominal for timing in measured if timing.nominal is not None])
+    subject = stream_subject(stream.key)
+    use_ptp = stream.key.message_type == MessageType.SYNC and any(timing.ptp is not None for timing in measured)
+    metric = Metric.TX_TIMING if use_ptp else Metric.RX_TIMING
+    parts = [deviations for timing in measured if (deviations := timing.ptp if use_ptp else timing.capture)]
+    indices = [index for deviations in parts for index in deviations.indices]
+    if indices:
+        yield MetricSeries.build(
+            metric,
+            subject,
+            nominal,
+            times=(stream.capture_ns[index] for index in indices),
+            values=(value for deviations in parts for value in deviations.values),
+            frames=(stream.frame_no[index] for index in indices),
         )
 
 

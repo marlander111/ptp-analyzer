@@ -12,8 +12,10 @@ from ptp_analyzer.analysis.codes import FindingCode
 from ptp_analyzer.analysis.evidence import make_finding, median, median_step, messages, percentile
 from ptp_analyzer.analysis.labels import stream_label
 from ptp_analyzer.analysis.matching import Event, Matching, match_by_sequence, partner_stream
+from ptp_analyzer.analysis.subjects import point_event, stream_subject
 from ptp_analyzer.codec.enums import Flag, MessageType
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.series import Metric, MetricSeries, PointEvent
 from ptp_analyzer.model.time import format_duration
 from ptp_analyzer.profiles.builtin import DEFAULT_E2E
 from ptp_analyzer.streams.store import Stream
@@ -39,6 +41,10 @@ class Pairing:
     flagless: list[int] = field(default_factory=list)
     """Sync indices without TWO_STEP that nevertheless have a Follow_Up."""
     delays: list[int] = field(default_factory=list)
+    delayed: list[int] = field(default_factory=list)
+    """Sync index of each entry in ``delays``."""
+    interval: int = MIN_WINDOW_NS
+    """Typical Sync interval (median step)."""
 
 
 def _follow_up_stream(context: AnalysisContext, sync: Stream) -> Stream | None:
@@ -58,6 +64,7 @@ def pair_sync(sync: Stream, follow_up: Stream | None, first_ns: int, last_ns: in
         else:
             pairing.one_step += 1
     interval = median_step(sync.capture_ns) or MIN_WINDOW_NS
+    pairing.interval = interval
     window = max(receipt_timeout * interval, MIN_WINDOW_NS)
     requests = [Event(sync.capture_ns[i], sync.sequence_id[i], sync.frame_no[i], i) for i in range(sync.count)]
     responses = (
@@ -75,6 +82,7 @@ def pair_sync(sync: Stream, follow_up: Stream | None, first_ns: int, last_ns: in
             pairing.flagless.append(index)
         delay = found[0].capture_ns - request.capture_ns
         pairing.delays.append(delay)
+        pairing.delayed.append(index)
         if index + 1 < sync.count and found[0].capture_ns > sync.capture_ns[index + 1]:
             pairing.late.append(found[0].tag)
     pairing.missing = [
@@ -95,6 +103,8 @@ class TwoStepAnalyzer:
         first_ns, last_ns = accounting.first_ns or 0, accounting.last_ns or 0
         findings: list[Finding] = []
         checks: list[CheckResult] = []
+        series: list[MetricSeries] = []
+        events: list[PointEvent] = []
         for port in context.topology.ports:
             syncs = port.stream(MessageType.SYNC)
             follow_ups = [
@@ -111,7 +121,10 @@ class TwoStepAnalyzer:
             own.extend(self._unpaired_streams(follow_ups))
             findings.extend(own)
             checks.append(CheckResult(self.name, port.key, _summary(pairings, follow_ups), tuple(own)))
-        return AnalyzerResult(tuple(findings), tuple(checks))
+            for pairing in pairings:
+                series.extend(_delay_series(pairing))
+                events.extend(_events(pairing))
+        return AnalyzerResult(tuple(findings), tuple(checks), tuple(series), tuple(events))
 
     def _unpaired_streams(self, follow_ups: list[Stream]) -> Iterator[Finding]:
         for stream in follow_ups:
@@ -186,6 +199,44 @@ class TwoStepAnalyzer:
                 end=follow.capture_ns[pairing.late[-1]],
                 stream_id=str(follow.key),
                 count=len(pairing.late),
+            )
+
+
+def _delay_series(pairing: Pairing) -> Iterator[MetricSeries]:
+    """Follow_Up delay after its Sync, at the Sync's capture time."""
+    if not pairing.delays:
+        return
+    sync = pairing.sync
+    yield MetricSeries.build(
+        Metric.FUP_DELAY,
+        stream_subject(sync.key),
+        pairing.interval,
+        times=(sync.capture_ns[index] for index in pairing.delayed),
+        values=pairing.delays,
+        frames=(sync.frame_no[index] for index in pairing.delayed),
+    )
+
+
+def _events(pairing: Pairing) -> Iterator[PointEvent]:
+    """One event per two-step Sync without Follow_Up and per Follow_Up captured after the next Sync."""
+    sync, follow = pairing.sync, pairing.follow_up
+    subject = stream_subject(sync.key)
+    for index in pairing.missing:
+        yield point_event(
+            FindingCode.TWO_STEP_FUP_MISSING,
+            subject,
+            sync.capture_ns[index],
+            sync.frame_no[index],
+            nominal_ns=pairing.interval,
+        )
+    if follow is not None:
+        for index in pairing.late:
+            yield point_event(
+                FindingCode.TWO_STEP_FUP_LATE,
+                subject,
+                follow.capture_ns[index],
+                follow.frame_no[index],
+                nominal_ns=pairing.interval,
             )
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import ClassVar
 
 from ptp_analyzer.analysis.base import AnalysisContext, AnalyzerResult
@@ -27,9 +28,11 @@ from ptp_analyzer.analysis.exchanges import (
     response_window,
 )
 from ptp_analyzer.analysis.matching import Event, match_by_sequence
+from ptp_analyzer.analysis.subjects import point_event, port_subject
 from ptp_analyzer.codec.enums import MessageType
 from ptp_analyzer.codec.messages import PortIdentity
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.series import Metric, MetricSeries, PointEvent
 from ptp_analyzer.model.time import format_duration
 from ptp_analyzer.profiles.builtin import DEFAULT_E2E, Profile, RateRange
 from ptp_analyzer.streams.sessions import PortActivity, Role
@@ -50,6 +53,8 @@ class SlaveExchanges:
     multiple: list[Event] = field(default_factory=list)
     late: list[tuple[Event, int]] = field(default_factory=list)
     response_times: list[int] = field(default_factory=list)
+    answered_requests: list[Event] = field(default_factory=list)
+    """The request of each entry in ``response_times``."""
     pauses: list[tuple[Event, Event]] = field(default_factory=list)
     mean: float | None = None
 
@@ -76,6 +81,8 @@ class DelayE2EAnalyzer:
         }
         findings: list[Finding] = []
         checks: list[CheckResult] = []
+        series: list[MetricSeries] = []
+        events: list[PointEvent] = []
         for port in context.topology.ports:
             is_slave = Role.SLAVE in port.roles
             is_master = port in masters
@@ -91,13 +98,15 @@ class DelayE2EAnalyzer:
                 exchanges = self._slave(context, port, responses.get(key, []), profile, rate=rate)
                 own.extend(self._slave_findings(port, exchanges, masters, profile))
                 parts.append(_slave_summary(port, exchanges))
+                series.extend(_slave_series(port, exchanges))
+                events.extend(_slave_events(port, exchanges))
             if is_master:
                 served = {k: v for k, v in responses.items() if any(masters[e.tag] is port for e in v)}
                 own.extend(self._unknown_requesters(port, served, slaves, masters))
                 parts.append(_master_summary(port))
             findings.extend(own)
             checks.append(CheckResult(self.name, port.key, "; ".join(parts), tuple(own)))
-        return AnalyzerResult(tuple(findings), tuple(checks))
+        return AnalyzerResult(tuple(findings), tuple(checks), tuple(series), tuple(events))
 
     def _slave(
         self,
@@ -132,6 +141,7 @@ class DelayE2EAnalyzer:
                 result.duplicates.append(request)
             elapsed = found[0].capture_ns - request.capture_ns
             result.response_times.append(elapsed)
+            result.answered_requests.append(request)
             if nominal is not None and elapsed > nominal:
                 result.late.append((request, elapsed))
         if nominal is not None:
@@ -265,6 +275,61 @@ class DelayE2EAnalyzer:
             end=unknown[-1].capture_ns,
             stream_id=str(port.stream(MessageType.DELAY_RESP)[0].key),
             count=len(unknown),
+        )
+
+
+def _slave_series(port: PortActivity, exchanges: SlaveExchanges) -> Iterator[MetricSeries]:
+    """Delay_Req transmission gaps (at the later request) and Delay_Resp response times (at the request)."""
+    if exchanges.interval is None:
+        return
+    nominal = exchanges.interval.nominal
+    subject = port_subject("slave", port.key, str(port.stream(MessageType.DELAY_REQ)[0].key))
+    later = exchanges.requests[1:]
+    if later:
+        yield MetricSeries.build(
+            Metric.DREQ_GAP,
+            subject,
+            nominal,
+            times=(request.capture_ns for request in later),
+            values=(b.capture_ns - a.capture_ns for a, b in pairwise(exchanges.requests)),
+            frames=(request.frame_no for request in later),
+        )
+    if exchanges.response_times:
+        answered = exchanges.answered_requests
+        yield MetricSeries.build(
+            Metric.DRESP_TURNAROUND,
+            subject,
+            nominal,
+            times=(request.capture_ns for request in answered),
+            values=exchanges.response_times,
+            frames=(request.frame_no for request in answered),
+        )
+
+
+def _slave_events(port: PortActivity, exchanges: SlaveExchanges) -> Iterator[PointEvent]:
+    """One event per unanswered request (unless none is answered), late response and long pause."""
+    nominal = exchanges.interval.nominal if exchanges.interval is not None else None
+    subject = port_subject("slave", port.key, str(port.stream(MessageType.DELAY_REQ)[0].key))
+    if exchanges.answered:
+        for request in exchanges.missing:
+            yield point_event(
+                FindingCode.DRESP_MISSING, subject, request.capture_ns, request.frame_no, nominal_ns=nominal
+            )
+    if nominal is None:
+        return
+    for request, elapsed in exchanges.late:
+        yield point_event(
+            FindingCode.DRESP_LATE, subject, request.capture_ns, request.frame_no, nominal_ns=nominal, value=elapsed
+        )
+    for before, after in exchanges.pauses:
+        yield point_event(
+            FindingCode.DREQ_GAP,
+            subject,
+            after.capture_ns,
+            after.frame_no,
+            nominal_ns=nominal,
+            value=after.capture_ns - before.capture_ns,
+            start_ns=before.capture_ns,
         )
 
 

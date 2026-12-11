@@ -90,12 +90,15 @@ def master(
     delay: Callable[[int], int] = lambda _index: 0,
     announce_log: int = -3,
     sync_log: int = -4,
+    sync_correction: Callable[[int], int] = lambda _index: 0,
+    follow_up_correction: Callable[[int], int] = lambda _index: 0,
 ) -> list[Record]:
     """Two-step G.8275.1 master: Sync + Follow_Up every 62.5 ms, Announce every other Sync.
 
-    ``origin(index, sent_ns)`` gives t1 for the Follow_Up; ``skip`` drops whole Sync slots (an outage);
-    ``drop_sync`` loses only the Sync; ``delay(index)`` postpones reception of that slot (queueing) while t1
-    stays on time.
+    ``origin(index, sent_ns)`` gives t1 for the Follow_Up (one-step Sync without Follow_Up carry it themselves);
+    ``skip`` drops whole Sync slots (an outage); ``drop_sync`` loses only the Sync; ``delay(index)`` postpones
+    reception of that slot (queueing) while t1 stays on time; the corrections are correctionField values
+    (ns x 2^16).
     """
     records = []
     for index in range(count):
@@ -112,11 +115,12 @@ def master(
                     ptp.MessageType.SYNC,
                     GM,
                     sequence_id,
-                    ptp.sync_body(),
+                    ptp.sync_body(0 if sync_flags(index) & ptp.Flag.TWO_STEP else origin(index, sent)),
                     mac=mac,
                     flags=sync_flags(index),
                     log_interval=sync_log,
                     vlans=tags,
+                    correction_scaled=sync_correction(index),
                 )
             )
         if index not in skip_follow_up:
@@ -131,6 +135,7 @@ def master(
                     mac=mac,
                     log_interval=sync_log,
                     vlans=tags,
+                    correction_scaled=follow_up_correction(index),
                 )
             )
         if index % 2 == 0:
@@ -167,16 +172,25 @@ def slave(
     port: ptp.PortIdentity = SLAVE,
     mac: str = SLAVE_MAC,
     start_ns: int = T0 + 10_000_000,
+    receipt: Callable[[int, int], int] = lambda _index, sent: sent,
+    response_correction: Callable[[int], int] = lambda _index: 0,
+    sent_at: Callable[[int, int], int] = lambda _index, sent: sent,
 ) -> list[Record]:
     """Slave sending Delay_Req every ``period`` (4 periods before each index in ``pauses``), each answered by
-    ``responders(index)``; responses grant logMinDelayReqInterval -4."""
+    ``responders(index)``; responses grant logMinDelayReqInterval -4.
+
+    ``receipt(index, sent_ns)`` is t4 in the Delay_Resp; ``sent_at(index, sent_ns)`` is the capture time of the
+    Delay_Req (transmission delayed or the capture clock moved); ``response_correction`` is the Delay_Resp
+    correctionField (ns x 2^16).
+    """
     records = []
     sent = start_ns
     for index in range(count):
         sent += period * (4 if index in pauses else 1)
+        captured = sent_at(index, sent)
         records.append(
             frame(
-                sent,
+                captured,
                 ptp.MessageType.DELAY_REQ,
                 port,
                 index,
@@ -187,12 +201,13 @@ def slave(
         )
         records.extend(
             frame(
-                sent + responder.delay_ns,
+                captured + responder.delay_ns,
                 ptp.MessageType.DELAY_RESP,
                 responder.port,
                 index,
-                ptp.delay_resp_body(sent, port),
+                ptp.delay_resp_body(receipt(index, sent), port),
                 mac=responder.mac,
+                correction_scaled=response_correction(index),
             )
             for responder in responders(index)
         )

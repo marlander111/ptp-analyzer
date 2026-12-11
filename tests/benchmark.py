@@ -18,6 +18,7 @@ from pathlib import Path
 from ptp_analyzer.analysis import AnalysisOptions, load_capture, run_analysis
 from ptp_analyzer.capture import CaptureReader, Frame, decapsulate
 from ptp_analyzer.codec import decode
+from ptp_analyzer.episodes import find_episodes
 from tests.builders.capture_files import pcap_bytes
 from tests.builders.cases import T0
 from tests.builders.synth import Endpoint, MasterSpec, Scenario, SlaveSpec, synthesize
@@ -82,7 +83,7 @@ def run(frames: int) -> list[Result]:
         context = load_capture(path, AnalysisOptions())
         total_seconds = time.perf_counter() - start
         start = time.perf_counter()
-        run_analysis(path, AnalysisOptions())
+        find_episodes(run_analysis(path, AnalysisOptions()))
         analysis_seconds = time.perf_counter() - start
         tracemalloc.start()
         context = load_capture(path, AnalysisOptions())

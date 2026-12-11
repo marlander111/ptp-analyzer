@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "scenario": "slave_freeze",
+  "description": "Slave ptp4l repeatedly stopped for 120 ms (SIGSTOP/SIGCONT) between 20 s and 35 s",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "46:d5:31:8c:f3:1d",
+      "clock_identity": "46d531.fffe.8cf31d",
+      "port_identity": "46d531.fffe.8cf31d-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "52:c0:33:76:98:e9",
+      "clock_identity": "52c033.fffe.7698e9",
+      "port_identity": "52c033.fffe.7698e9-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "slave_freeze",
+      "node": "slave",
+      "start_ns": 1796946688574513093,
+      "end_ns": 1796946703191810717,
+      "method": "native_sigstop",
+      "params": {
+        "pulse_ms": 120,
+        "pulses": [
+          {
+            "start_ns": 1796946688574513093,
+            "end_ns": 1796946688694734422
+          },
+          {
+            "start_ns": 1796946689008981199,
+            "end_ns": 1796946689129201293
+          },
+          {
+            "start_ns": 1796946689726663855,
+            "end_ns": 1796946689846911622
+          },
+          {
+            "start_ns": 1796946690452944692,
+            "end_ns": 1796946690573155975
+          },
+          {
+            "start_ns": 1796946691255292687,
+            "end_ns": 1796946691375531584
+          },
+          {
+            "start_ns": 1796946691725733584,
+            "end_ns": 1796946691845990463
+          },
+          {
+            "start_ns": 1796946692382200425,
+            "end_ns": 1796946692502487882
+          },
+          {
+            "start_ns": 1796946692820495875,
+            "end_ns": 1796946692940710194
+          },
+          {
+            "start_ns": 1796946693565362763,
+            "end_ns": 1796946693685617312
+          },
+          {
+            "start_ns": 1796946694310110692,
+            "end_ns": 1796946694430316877
+          },
+          {
+            "start_ns": 1796946694762043044,
+            "end_ns": 1796946694882224350
+          },
+          {
+            "start_ns": 1796946695396475335,
+            "end_ns": 1796946695516730054
+          },
+          {
+            "start_ns": 1796946696050701983,
+            "end_ns": 1796946696170972859
+          },
+          {
+            "start_ns": 1796946696666759990,
+            "end_ns": 1796946696786968955
+          },
+          {
+            "start_ns": 1796946697269883631,
+            "end_ns": 1796946697390089522
+          },
+          {
+            "start_ns": 1796946698054572468,
+            "end_ns": 1796946698174810521
+          },
+          {
+            "start_ns": 1796946698795576284,
+            "end_ns": 1796946698915821428
+          },
+          {
+            "start_ns": 1796946699590035220,
+            "end_ns": 1796946699710266050
+          },
+          {
+            "start_ns": 1796946700356073166,
+            "end_ns": 1796946700476329362
+          },
+          {
+            "start_ns": 1796946701017767916,
+            "end_ns": 1796946701138006496
+          },
+          {
+            "start_ns": 1796946701725643279,
+            "end_ns": 1796946701845879480
+          },
+          {
+            "start_ns": 1796946702370410285,
+            "end_ns": 1796946702490674629
+          },
+          {
+            "start_ns": 1796946703071580331,
+            "end_ns": 1796946703191810717
+          }
+        ]
+      },
+      "expected_hypotheses": [
+        "slave_ptp_app"
+      ],
+      "start_offset_s": 20.209721,
+      "end_offset_s": 34.827018,
+      "duration_s": 14.617298,
+      "start_utc": "2026-12-10T23:51:28.574513093Z",
+      "end_utc": "2026-12-10T23:51:43.191810717Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "slave_ptp_app"
+    ],
+    "acceptable": [],
+    "affected_streams": [
+      "52c033.fffe.7698e9-1"
+    ],
+    "unaffected_streams": [
+      "46d531.fffe.8cf31d-1"
+    ],
+    "signature": "Delay_Req transmission gaps beyond the randomisation range (> 2\u00b72^logMinDelayReqInterval) while Sync/Follow_Up/Announce reception stays regular",
+    "notes": ""
+  },
+  "observations": [],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1523",
+    "python": "3.13.18",
+    "seed": "20261211",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)",
+    "scheduling": "grandmaster ptp4l SCHED_FIFO 50; slaves SCHED_OTHER unless stated"
+  },
+  "pcap": {
+    "file": "slave_freeze.pcap",
+    "sha256": "323e4d616c3297b2e0de039384265e0ebfd2484f04c972fe8204a77cd31a7e06",
+    "frames": 4276,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796946668364792238,
+    "last_ns": 1796946728330172381,
+    "first_utc": "2026-12-10T23:51:08.364792238Z",
+    "duration_s": 59.96538
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "4276 PTP / 4276 frames; {'ANNOUNCE': 480, 'DELAY_REQ': 940, 'DELAY_RESP': 940, 'FOLLOW_UP': 958, 'SYNC': 958}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 4276} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.592 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 1.039 ms at +38.100 s (frame 2702) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      },
+      {
+        "name": "e1.dreq_tx_gaps",
+        "passed": true,
+        "detail": "slave Delay_Req gaps > 2T (125.0 ms): inside 19, outside 0; max inside 225.7 ms vs outside 124.2 ms"
+      },
+      {
+        "name": "e1.rx_ok.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max inside 0.197 ms \u2264 3.116 (outside max 1.039)"
+      }
+    ]
+  }
+}
