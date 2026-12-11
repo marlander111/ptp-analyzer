@@ -24,9 +24,11 @@ from ptp_analyzer.analysis.exchanges import (
     response_window,
 )
 from ptp_analyzer.analysis.matching import Event, match_by_sequence
+from ptp_analyzer.analysis.subjects import point_event, port_subject
 from ptp_analyzer.codec.enums import Flag, MessageType
 from ptp_analyzer.codec.messages import PortIdentity
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.series import Metric, MetricSeries, PointEvent
 from ptp_analyzer.model.time import format_duration
 from ptp_analyzer.profiles.builtin import DEFAULT_P2P, Profile, RateRange
 from ptp_analyzer.streams.sessions import PortActivity
@@ -60,7 +62,11 @@ class LinkExchanges:
     missing_follow_up: list[Event] = field(default_factory=list)
     negative: list[tuple[Event, int]] = field(default_factory=list)
     response_times: list[int] = field(default_factory=list)
+    answered_requests: list[Event] = field(default_factory=list)
+    """The request of each entry in ``response_times``."""
     turnarounds: list[int] = field(default_factory=list)
+    turnaround_events: list[Event] = field(default_factory=list)
+    """The Pdelay_Resp of each entry in ``turnarounds``."""
     pauses: list[tuple[Event, Event]] = field(default_factory=list)
 
 
@@ -105,6 +111,8 @@ class DelayP2PAnalyzer:
         }
         findings: list[Finding] = []
         checks: list[CheckResult] = []
+        series: list[MetricSeries] = []
+        events: list[PointEvent] = []
         for port in context.topology.ports:
             key = (port.key.domain, port.key.major_sdo_id, port.key.port)
             requesting = key in requesters
@@ -127,12 +135,14 @@ class DelayP2PAnalyzer:
                 exchanges.responders = responders.get(key, set())
                 own.extend(self._findings(port, exchanges, profile))
                 summary = _summary(exchanges)
+                series.extend(_link_series(port, exchanges))
+                events.extend(_link_events(port, exchanges))
             if unknown is not None:
                 own.append(unknown)
                 summary = "; ".join(part for part in (summary, "answers ports not in the capture") if part)
             findings.extend(own)
             checks.append(CheckResult(self.name, port.key, summary, tuple(own)))
-        return AnalyzerResult(tuple(findings), tuple(checks))
+        return AnalyzerResult(tuple(findings), tuple(checks), tuple(series), tuple(events))
 
     def _link(
         self,
@@ -169,6 +179,7 @@ class DelayP2PAnalyzer:
             first = found[0]
             elapsed = first.capture_ns - request.capture_ns
             result.response_times.append(elapsed)
+            result.answered_requests.append(request)
             if nominal is not None and elapsed > nominal:
                 result.late.append((request, elapsed))
             reply = replies[first.tag]
@@ -208,6 +219,7 @@ class DelayP2PAnalyzer:
     def _turnaround(result: LinkExchanges, event: Event, value: float) -> None:
         turnaround = round(value)
         result.turnarounds.append(turnaround)
+        result.turnaround_events.append(event)
         if turnaround < 0:
             result.negative.append((event, turnaround))
 
@@ -338,6 +350,59 @@ class DelayP2PAnalyzer:
             stream_id=str(port.stream(MessageType.PDELAY_RESP)[0].key),
             count=len(unknown),
         )
+
+
+def _link_series(port: PortActivity, exchanges: LinkExchanges) -> Iterator[MetricSeries]:
+    """Pdelay response times (at the request) and responder turnarounds t3 - t2 (at the response)."""
+    if exchanges.interval is None:
+        return
+    nominal = exchanges.interval.nominal
+    subject = port_subject("peer", port.key, str(port.stream(MessageType.PDELAY_REQ)[0].key))
+    for metric, events, values in (
+        (Metric.PDELAY_TURNAROUND, exchanges.answered_requests, exchanges.response_times),
+        (Metric.PDELAY_RESPONDER, exchanges.turnaround_events, exchanges.turnarounds),
+    ):
+        if values:
+            yield MetricSeries.build(
+                metric,
+                subject,
+                nominal,
+                times=(event.capture_ns for event in events),
+                values=values,
+                frames=(event.frame_no for event in events),
+            )
+
+
+def _link_events(port: PortActivity, exchanges: LinkExchanges) -> Iterator[PointEvent]:
+    """One event per unanswered request (unless none is answered), missing Follow_Up, late response, negative
+    turnaround and long pause."""
+    nominal = exchanges.interval.nominal if exchanges.interval is not None else None
+    subject = port_subject("peer", port.key, str(port.stream(MessageType.PDELAY_REQ)[0].key))
+    singles: list[tuple[FindingCode, list[Event]]] = [
+        (FindingCode.PDELAY_FUP_MISSING, exchanges.missing_follow_up),
+    ]
+    if exchanges.answered:
+        singles.append((FindingCode.PDELAY_RESP_MISSING, exchanges.missing))
+    for code, items in singles:
+        for event in items:
+            yield point_event(code, subject, event.capture_ns, event.frame_no, nominal_ns=nominal)
+    for code, valued in (
+        (FindingCode.PDELAY_TURNAROUND_NEGATIVE, exchanges.negative),
+        (FindingCode.PDELAY_RESP_LATE, exchanges.late if nominal is not None else []),
+    ):
+        for event, value in valued:
+            yield point_event(code, subject, event.capture_ns, event.frame_no, nominal_ns=nominal, value=value)
+    if nominal is not None:
+        for before, after in exchanges.pauses:
+            yield point_event(
+                FindingCode.PDELAY_REQ_GAP,
+                subject,
+                after.capture_ns,
+                after.frame_no,
+                nominal_ns=nominal,
+                value=after.capture_ns - before.capture_ns,
+                start_ns=before.capture_ns,
+            )
 
 
 def _summary(exchanges: LinkExchanges) -> str:

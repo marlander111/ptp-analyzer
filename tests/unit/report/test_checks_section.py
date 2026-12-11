@@ -42,11 +42,12 @@ def test_passing_sessions_are_collapsed(tmp_path: Path) -> None:
     text = report(capture(tmp_path, master(80) + slave(80)))
     assert section(text, "Checks") == [
         "Domain 24  master 001b19.fffe.000001-1",
-        "  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e)",
+        "  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e, capture_relation, "
+        "correction)",
         "Domain 24  slave 020000.fffe.000011-1 -> master 001b19.fffe.000001-1",
-        "  all checks PASS (addressing, sequence, delay_e2e)",
+        "  all checks PASS (addressing, sequence, delay_e2e, capture_relation)",
     ]
-    assert section(text, "Findings (>= warning)") == ["  none"]
+    assert section(text, "Findings (>= warning)") == ["  none (1 info finding, shown with -v)"]
 
 
 def test_a_session_with_a_problem_is_expanded(tmp_path: Path) -> None:
@@ -57,6 +58,7 @@ def test_a_session_with_a_problem_is_expanded(tmp_path: Path) -> None:
         "  sequence     PASS  Delay_Req 80: continuous",
         "  delay_e2e    WARN  Delay_Req 80 (log -4 granted), 78/80 answered, response p50 200 µs p99 200 µs, "
         "longest pause 62.5 ms",
+        "  capture_relation PASS  delta_rev slave: MAD 0 ns, p99 0 ns",
     ]
     findings = section(text, "Findings (>= warning)")
     assert findings[0] == "  WARNING DRESP_MISSING  slave 020000.fffe.000011-1: 2 of 79 Delay_Req without Delay_Resp"
@@ -67,7 +69,7 @@ def test_verbose_expands_everything_and_shows_info(tmp_path: Path) -> None:
     case = cases.two_masters_three_slaves()
     path = write(tmp_path, case.content, case.name + case.suffix)
     normal = report(path)
-    assert "  none (1 info finding, shown with -v)" in normal
+    assert "  none (3 info findings, shown with -v)" in normal
     verbose = report(path, Verbosity.VERBOSE)
     assert "  all checks PASS" not in verbose
     assert "  announce     PASS  GM 001b19.fffe.000001" in verbose

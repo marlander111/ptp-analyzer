@@ -39,6 +39,10 @@ def run(*argv: str, env: dict[str, str] | None = None) -> subprocess.CompletedPr
         (["tests/data/lab/healthy.pcap", "--profile", "nope"], 2, "unknown profile 'nope'"),
         (["tests/data/lab/healthy.pcap", "--profile-file", "missing.toml"], 2, "cannot read profile file"),
         (["tests/data/lab/slave_freeze.pcap", "-q", "--fail-on", "warning"], 1, "DREQ_GAP"),
+        (["tests/data/lab/path_reverse.pcap", "-q"], 0, "Result    OK"),
+        (["tests/data/lab/path_reverse.pcap", "-q", "--fail-on", "warning"], 1, "1 incident at or above 'warning'"),
+        (["tests/data/lab/path_reverse.pcap"], 0, "delta_rev"),
+        (["tests/data/lab/healthy.pcap"], 0, "Quality   resolution 1 ns"),
     ],
 )
 def test_python_m(argv: list[str], code: int, needle: str) -> None:

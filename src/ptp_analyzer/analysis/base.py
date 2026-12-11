@@ -9,6 +9,7 @@ from typing import ClassVar, Protocol
 from ptp_analyzer.analysis.checks import CheckResult
 from ptp_analyzer.capture.records import CaptureInfo
 from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.series import MetricSeries, PointEvent
 from ptp_analyzer.profiles.builtin import Profile
 from ptp_analyzer.profiles.suggest import ProfileSuggestion
 from ptp_analyzer.streams.builder import StreamSet
@@ -35,10 +36,17 @@ class AnalysisContext:
 
 @dataclass(frozen=True, slots=True)
 class AnalyzerResult:
-    """``findings`` lists every finding once; ``checks`` refer to the findings that decide each status."""
+    """``findings`` lists every finding once; ``checks`` refer to the findings that decide each status.
+
+    ``series`` and ``events`` feed episode detection (design §7.6) and never change ``findings``; ``summary``
+    is a one-line result for analyzers that judge the whole capture rather than port sessions.
+    """
 
     findings: tuple[Finding, ...]
     checks: tuple[CheckResult, ...] = ()
+    series: tuple[MetricSeries, ...] = ()
+    events: tuple[PointEvent, ...] = ()
+    summary: str = ""
 
 
 class Analyzer(Protocol):

@@ -11,7 +11,7 @@ from ptplab.groundtruth import GroundTruth
 from ptplab.pcap import read_pcap
 from ptplab.ptp import parse_frame
 from ptplab.verify import verify_scenario
-from tests.paths import LAB_DIR, PUBLIC_DIR
+from tests.paths import LAB_DIR, LAB_VALIDATION_DIR, PUBLIC_DIR
 
 EXPECTED_SCENARIOS = {
     "healthy",
@@ -38,7 +38,10 @@ HYPOTHESES = {
     "slave_host",
     "capture_artifact",
 }
+VALIDATION_SCENARIOS = EXPECTED_SCENARIOS - {"udp_e2e", "udp6_e2e", "udp_g8275_2", "p2p_gptp"}
+"""The held-out corpus repeats the healthy and every fault scenario with another generator seed."""
 GT_FILES = sorted(LAB_DIR.glob("*.json"))
+VALIDATION_FILES = sorted(LAB_VALIDATION_DIR.glob("*.json"))
 
 
 def sha256(path: Path) -> str:
@@ -48,12 +51,22 @@ def sha256(path: Path) -> str:
 def test_corpus_is_complete() -> None:
     assert {path.stem for path in GT_FILES} == EXPECTED_SCENARIOS
     assert {path.stem for path in LAB_DIR.glob("*.pcap")} == EXPECTED_SCENARIOS
+    assert {path.stem for path in VALIDATION_FILES} == VALIDATION_SCENARIOS
+    assert {path.stem for path in LAB_VALIDATION_DIR.glob("*.pcap")} == VALIDATION_SCENARIOS
 
 
-@pytest.mark.parametrize("gt_path", GT_FILES, ids=lambda p: p.stem)
+def test_corpora_differ_in_seed_only() -> None:
+    seeds = {GroundTruth.read(path).generator["seed"] for path in GT_FILES}
+    validation = {GroundTruth.read(path).generator["seed"] for path in VALIDATION_FILES}
+    assert len(seeds) == 1
+    assert len(validation) == 1
+    assert seeds != validation
+
+
+@pytest.mark.parametrize("gt_path", GT_FILES + VALIDATION_FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
 def test_ground_truth_consistency(gt_path: Path) -> None:
     gt = GroundTruth.read(gt_path)
-    pcap = LAB_DIR / gt.pcap["file"]
+    pcap = gt_path.parent / gt.pcap["file"]
     assert gt.scenario == gt_path.stem
     assert sha256(pcap) == gt.pcap["sha256"]
     packets = read_pcap(pcap).packets
@@ -69,7 +82,7 @@ def test_ground_truth_consistency(gt_path: Path) -> None:
     assert gt.verification["passed"] is True
 
 
-@pytest.mark.parametrize("gt_path", GT_FILES, ids=lambda p: p.stem)
+@pytest.mark.parametrize("gt_path", GT_FILES + VALIDATION_FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
 def test_faults_visible_only_in_their_windows(gt_path: Path) -> None:
     report = verify_scenario(gt_path)
     failed = [f"{c.name}: {c.detail}" for c in report.checks if not c.passed]

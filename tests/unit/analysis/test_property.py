@@ -7,12 +7,13 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from ptp_analyzer.analysis import AnalysisOptions, CheckStatus, run_analysis
+from ptp_analyzer.episodes import find_episodes
 from ptp_analyzer.model import Severity
 from ptp_analyzer.profiles import profile_by_name
 from ptp_analyzer.report import TextReport, Verbosity
 from tests.builders import net, ptp
 from tests.builders.capture_files import Record, pcap_bytes
-from tests.builders.scenarios import T0, frame
+from tests.builders.scenarios import T0, frame, master, slave
 
 PORTS = [
     ptp.PortIdentity.from_mac(mac, number)
@@ -104,8 +105,49 @@ def test_hostile_captures_never_break_the_analysis(messages: list[dict[str, int 
         path.write_bytes(pcap_bytes([Record(record.ts_ns, record.data) for record in records]))
         profile = profile_by_name(forced) if forced is not None else None
         run = run_analysis(path, AnalysisOptions(profile=profile))
+        episodes = find_episodes(run)
         for verbosity in Verbosity:
-            assert TextReport(run, display_path="hostile.pcap", verbosity=verbosity, fail_on=Severity.ERROR).render()
+            report = TextReport(
+                run, display_path="hostile.pcap", verbosity=verbosity, fail_on=Severity.WARNING, episodes=episodes
+            )
+            assert report.render()
     for check in run.checks:
         assert check.status in CheckStatus
         assert all(finding in run.findings for finding in check.findings)
+
+
+timing = st.lists(st.integers(-3_000_000_000, 3_000_000_000), min_size=40, max_size=400)
+
+
+@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(timing, timing, st.integers(-(1 << 40), 1 << 40), st.sets(st.integers(0, 400), max_size=40))
+def test_hostile_timing_never_breaks_episodes(
+    delays: list[int], origins: list[int], correction: int, lost: set[int]
+) -> None:
+    """Long enough streams for trends, steps and episodes, with arbitrary reception delays, t1, t4 and
+    correctionField values."""
+    count = len(delays)
+    records = master(
+        count,
+        delay=lambda index: abs(delays[index]),
+        origin=lambda index, sent: max(sent + origins[index % len(origins)], 1),
+        follow_up_correction=lambda index: correction if index % 7 == 0 else 0,
+        skip=lost,
+    ) + slave(
+        count,
+        receipt=lambda index, sent: max(sent + origins[(index * 3) % len(origins)], 1),
+        sent_at=lambda index, sent: sent + abs(delays[(index * 5) % count]) // 1000,
+    )
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "timing.pcap"
+        path.write_bytes(pcap_bytes(sorted(records, key=lambda record: record.ts_ns)))
+        run = run_analysis(path, AnalysisOptions())
+        episodes = find_episodes(run)
+        rendered = TextReport(
+            run, display_path="timing.pcap", verbosity=Verbosity.VERBOSE, fail_on=Severity.WARNING, episodes=episodes
+        ).render()
+    assert "Result" in rendered
+    for episode in episodes.episodes:
+        assert episode.start_ns <= episode.end_ns
+        assert episode.severity <= Severity.WARNING
+    assert [incident.id for incident in episodes.incidents] == list(range(1, len(episodes.incidents) + 1))

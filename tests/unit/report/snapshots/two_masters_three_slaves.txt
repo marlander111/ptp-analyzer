@@ -4,6 +4,7 @@ Capture   two_masters_three_slaves.pcap (pcap, little-endian, resolution 1 ns, E
 Period    2026-11-30T00:53:20.000012000Z -> 2026-11-30T00:53:24.974005120Z (4.974 s)
 Frames    844 total, 844 PTP, 0 not analysed
 Profile   g8275.1 (assumed for domain 24): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 0 ns (MAD)
 
 Messages ----------------------------------------------------------------------
   Announce 80, Sync 160, Follow_Up 160, Delay_Req 222, Delay_Resp 222
@@ -30,18 +31,18 @@ Domain 24: 2 masters, 3 slaves ------------------------------------------------
 
 Checks ------------------------------------------------------------------------
 Domain 24  master 001b19.fffe.000001-1
-  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e)
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e, capture_relation, correction)
 Domain 24  master 001b19.fffe.000002-1
-  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e)
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e, capture_relation, correction)
 Domain 24  slave 020000.fffe.000011-1 -> master 001b19.fffe.000001-1
-  all checks PASS (addressing, sequence, delay_e2e)
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
 Domain 24  slave 020000.fffe.000012-1 -> master 001b19.fffe.000001-1
-  all checks PASS (addressing, sequence, delay_e2e)
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
 Domain 24  slave 020000.fffe.000013-1 -> master 001b19.fffe.000002-1
-  all checks PASS (addressing, sequence, delay_e2e)
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
 
 Findings (>= warning) ---------------------------------------------------------
-  none (1 info finding, shown with -v)
+  none (3 info findings, shown with -v)
 
 ===============================================================================
 Result    OK - no findings at or above 'error' (exit 0)

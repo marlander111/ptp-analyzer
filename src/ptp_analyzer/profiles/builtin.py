@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from ptp_analyzer.capture.decap import Transport
+from ptp_analyzer.profiles.episode_policy import DEFAULT_EPISODE_POLICY, EpisodePolicy
 
 LOG_INTERVAL_MIN = -128
 LOG_INTERVAL_MAX = 127
@@ -152,6 +153,8 @@ class Profile:
     """Share of intervals that must lie within the tolerance."""
     receipt_timeout: int = 3
     """Missing messages, in intervals, after which a receiver times out (announceReceiptTimeout)."""
+    episodes: EpisodePolicy = DEFAULT_EPISODE_POLICY
+    """Episode detection parameters (design §7.6)."""
 
     def __post_init__(self) -> None:
         if not self.name.strip():

@@ -1,4 +1,5 @@
-"""Plain-text console report (design §7.8): header, inventory, per-session check results, findings, result.
+"""Plain-text console report (design §7.8): header, incidents, inventory, per-session check results, findings,
+result.
 
 Output is ASCII apart from ``µ`` so it survives legacy Windows code pages; every string that comes
 from the capture passes through :func:`clean`.
@@ -22,8 +23,9 @@ from ptp_analyzer.codec.enums import (
     message_label,
 )
 from ptp_analyzer.codec.messages import clock_identity_text
+from ptp_analyzer.episodes import Episode, EpisodeResult, Incident, Source
 from ptp_analyzer.model.findings import Finding, Severity
-from ptp_analyzer.model.time import NS_PER_SECOND, format_utc
+from ptp_analyzer.model.time import NS_PER_SECOND, format_duration, format_utc
 from ptp_analyzer.profiles.suggest import ProfileSuggestion
 from ptp_analyzer.report.sanitize import clean
 from ptp_analyzer.streams.builder import FrameSample
@@ -33,6 +35,7 @@ from ptp_analyzer.streams.store import AnnounceState, Stream, format_address
 LABEL_WIDTH = 10
 RULE_WIDTH = 79
 FRAMES_SHOWN = 5
+SPIKES_SHOWN = 8
 _MESSAGE_ORDER = (
     MessageType.ANNOUNCE,
     MessageType.SYNC,
@@ -99,22 +102,47 @@ def _order(message: int) -> int:
 class TextReport:
     """Renders one :class:`AnalysisRun` for the console."""
 
-    def __init__(self, run: AnalysisRun, *, display_path: str, verbosity: Verbosity, fail_on: Severity) -> None:
+    def __init__(
+        self,
+        run: AnalysisRun,
+        *,
+        display_path: str,
+        verbosity: Verbosity,
+        fail_on: Severity,
+        episodes: EpisodeResult | None = None,
+    ) -> None:
         self._run = run
         self._context = run.context
         self._path = display_path
         self._verbosity = verbosity
         self._fail_on = fail_on
+        self._episodes = episodes
 
     @property
     def problems(self) -> list[Finding]:
         return [finding for finding in self._run.findings if finding.severity >= self._fail_on]
 
+    @property
+    def problem_incidents(self) -> list[Incident]:
+        """Incidents at or above ``--fail-on`` (they are at most warnings)."""
+        if self._episodes is None:
+            return []
+        return [incident for incident in self._episodes.incidents if incident.severity >= self._fail_on]
+
+    @property
+    def failed(self) -> bool:
+        return bool(self.problems or self.problem_incidents)
+
     def render(self) -> str:
         if self._verbosity is Verbosity.QUIET:
-            lines = [*self._quiet_checks(), *self._findings(Severity.WARNING, header=False), self._result()]
+            lines = [
+                *self._quiet_incidents(),
+                *self._quiet_checks(),
+                *self._findings(Severity.WARNING, header=False),
+                self._result(),
+            ]
             return "\n".join(lines) + "\n"
-        blocks = [self._header()]
+        blocks = [self._header(), self._incidents()]
         if "inventory" in self._run.results:
             blocks.extend([self._messages(), *self._domains(), self._not_analysed()])
         blocks.extend([self._checks(), self._findings_block(), "=" * RULE_WIDTH + "\n" + self._result()])
@@ -142,6 +170,9 @@ class TextReport:
             )
         )
         lines.extend(self._profiles(context.profiles))
+        quality = self._run.results.get("capture_quality")
+        if quality is not None and quality.summary:
+            lines.append(_field("Quality", clean(quality.summary)))
         return "\n".join(lines)
 
     def _capture_line(self, info: CaptureInfo) -> str:
@@ -195,6 +226,62 @@ class TextReport:
                     text += f"; but {', '.join(caveats)}"
             lines.append(_field("Profile", text))
         return lines
+
+    # -- incidents -------------------------------------------------------------------------
+    def _incidents(self) -> str:
+        result = self._episodes
+        if result is None or (not result.incidents and not result.series and not result.events):
+            return ""
+        verbose = self._verbosity is Verbosity.VERBOSE
+        shown = [item for item in result.incidents if verbose or item.severity >= Severity.WARNING]
+        hidden = len(result.incidents) - len(shown)
+        title = "Incidents" if verbose else "Incidents (>= warning)"
+        lines = [_heading(title)]
+        if not shown:
+            lines.append("  none")
+        for incident in shown:
+            lines.extend(self._incident(incident, verbose))
+        if hidden:
+            origin = self._context.streams.accounting.first_ns or 0
+            spikes = [item for item in result.incidents if item not in shown]
+            listed = ", ".join(f"#{item.id} {_offset(item.start_ns - origin)}" for item in spikes[:SPIKES_SHOWN])
+            more = ", ..." if len(spikes) > SPIKES_SHOWN else ""
+            lines.append(f"  short spikes (info, single anomalies, details with -v): {listed}{more}")
+        if verbose and result.skipped:
+            lines.append(f"  not evaluated: {len(result.skipped)} series (too few samples)")
+        return "\n".join(lines)
+
+    def _incident(self, incident: Incident, verbose: bool) -> list[str]:
+        origin = self._context.streams.accounting.first_ns or incident.start_ns
+        head = (
+            f"  #{incident.id} {incident.severity.name:<8}{_offset(incident.start_ns - origin)} .. "
+            f"{_offset(incident.end_ns - origin)} ({format_duration(incident.duration_ns)})  "
+            f"{format_utc(incident.start_ns)}"
+        )
+        lines = [head]
+        if verbose:
+            for episode in incident.episodes:
+                lines.append(f"      E{episode.id} {_episode_line(episode, origin)}")
+            return lines
+        groups: dict[tuple[str, str], list[Episode]] = {}
+        for episode in incident.episodes:
+            groups.setdefault((episode.metric, episode.subject.label), []).append(episode)
+        width = max(len(metric) for metric, _ in groups)
+        for (metric, label), episodes in groups.items():
+            lines.append(f"      {metric:<{width}}  {clean(label)}: {_group_text(episodes)}")
+        return lines
+
+    def _quiet_incidents(self) -> list[str]:
+        if self._episodes is None:
+            return []
+        origin = self._context.streams.accounting.first_ns or 0
+        return [
+            f"Incident #{incident.id} {incident.severity.name} {_offset(incident.start_ns - origin)} .. "
+            f"{_offset(incident.end_ns - origin)} ({format_duration(incident.duration_ns)}): "
+            f"{', '.join(incident.metrics)} ({_plural(len(incident.subjects), 'subject')})"
+            for incident in self._episodes.incidents
+            if incident.severity >= Severity.WARNING
+        ]
 
     # -- inventory -------------------------------------------------------------------------
     def _messages(self) -> str:
@@ -404,18 +491,74 @@ class TextReport:
 
     def _result(self) -> str:
         problems = self.problems
+        incidents = self.problem_incidents
         threshold = self._fail_on.name.lower()
-        if not problems:
+        if not problems and not incidents:
             return _field("Result", f"OK - no findings at or above '{threshold}' (exit 0)")
         counts = Counter(finding.severity for finding in problems)
-        summary = ", ".join(
-            _plural(counts[severity], severity.name.lower()) for severity in sorted(counts, reverse=True)
-        )
-        return _field("Result", f"PROBLEMS - {summary} at or above '{threshold}' (exit 1)")
+        parts = [_plural(counts[severity], severity.name.lower()) for severity in sorted(counts, reverse=True)]
+        if incidents:
+            parts.append(_plural(len(incidents), "incident"))
+        return _field("Result", f"PROBLEMS - {', '.join(parts)} at or above '{threshold}' (exit 1)")
 
 
 def _offset(nanoseconds: int) -> str:
     return f"+{nanoseconds / NS_PER_SECOND:.3f} s"
+
+
+def _anomalies(count: int) -> str:
+    return "1 anomaly" if count == 1 else f"{count} anomalies"
+
+
+def _signed(nanoseconds: int) -> str:
+    return ("+" if nanoseconds >= 0 else "") + format_duration(nanoseconds)
+
+
+def _group_text(episodes: list[Episode]) -> str:
+    """One line for the episodes of one metric and subject inside an incident."""
+    count = sum(episode.anomalies for episode in episodes)
+    if episodes[0].lasting:
+        held = sum(episode.duration_ns for episode in episodes)
+        frame = min(episodes, key=lambda episode: episode.start_ns).worst_frame
+        return f"held {format_duration(held)} from frame {frame}"
+    if episodes[0].source is Source.EVENTS:
+        text = _plural(count, "occurrence")
+        span = max(episode.end_ns for episode in episodes) - min(episode.start_ns for episode in episodes)
+        if span:
+            text += f" over {format_duration(span)}"
+        first = min(episodes, key=lambda episode: episode.start_ns)
+        return text + f", from frame {first.frames[0]}" if first.frames else text
+    worst = max(episodes, key=lambda episode: abs(episode.worst_ns))
+    text = _anomalies(count)
+    if len(episodes) > 1:
+        text += f" in {len(episodes)} episodes"
+    text += f", worst {_signed(worst.worst_ns)} at frame {worst.worst_frame}"
+    if worst.baseline is not None:
+        text += f" (threshold {format_duration(worst.baseline.threshold_ns)})"
+    return text
+
+
+def _episode_line(episode: Episode, origin: int) -> str:
+    when = f"{_offset(episode.start_ns - origin)} .. {_offset(episode.end_ns - origin)}"
+    edges = " (open)" if episode.open_start or episode.open_end else ""
+    head = f"{episode.severity.name:<8}{episode.metric:<20} {clean(episode.subject.label)} {when}{edges}"
+    if episode.lasting:
+        detail = f"held {format_duration(episode.duration_ns)}"
+    elif episode.source is Source.EVENTS:
+        detail = _plural(episode.anomalies, "occurrence")
+    else:
+        detail = _anomalies(episode.anomalies)
+        detail += f", worst {_signed(episode.worst_ns)} at frame {episode.worst_frame}"
+        if episode.baseline is not None:
+            detail += (
+                f", baseline {_signed(episode.baseline.median_ns)} MAD {format_duration(episode.baseline.mad_ns)}"
+                f" threshold {format_duration(episode.baseline.threshold_ns)}"
+            )
+    related = [code for code in episode.codes if code != episode.metric]
+    if related:
+        detail += f", with {', '.join(related)}"
+    frames = _frames(episode.frames, FRAMES_SHOWN)
+    return f"{head}: {detail}; frames {frames}"
 
 
 def _check_line(check: CheckResult) -> str:

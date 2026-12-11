@@ -17,9 +17,11 @@ from ptp_analyzer.analysis.base import AnalysisContext, AnalyzerResult
 from ptp_analyzer.analysis.checks import CheckResult
 from ptp_analyzer.analysis.codes import FindingCode
 from ptp_analyzer.analysis.evidence import interval_ns, make_finding, median_step, usable_log
+from ptp_analyzer.analysis.subjects import point_event, stream_subject
 from ptp_analyzer.codec.enums import Flag, MessageType, describe_clock_class, describe_time_source
 from ptp_analyzer.codec.messages import PortIdentity, clock_identity_text
-from ptp_analyzer.model.findings import Finding
+from ptp_analyzer.model.findings import Finding, Severity
+from ptp_analyzer.model.series import PointEvent, Subject
 from ptp_analyzer.model.time import format_duration
 from ptp_analyzer.profiles.builtin import IEEE1588_CLOCK_CLASSES, ClockCategory, ClockClassPolicy, Profile
 from ptp_analyzer.streams.sessions import PortActivity
@@ -136,6 +138,7 @@ class AnnounceAnalyzer:
 
     def analyze(self, context: AnalysisContext) -> AnalyzerResult:
         findings: list[Finding] = []
+        point_events: list[PointEvent] = []
         attached: dict[tuple[int, int, PortIdentity], list[Finding]] = {}
         groups: dict[tuple[int, int], list[PortActivity]] = {}
         for port in context.topology.ports:
@@ -146,6 +149,7 @@ class AnnounceAnalyzer:
             timeout = profile.receipt_timeout if profile is not None else DEFAULT_RECEIPT_TIMEOUT
             for port_identity, finding in self._grandmaster_changes(domain, ports, timeout):
                 findings.append(finding)
+                point_events.extend(_finding_events(finding, ports))
                 for port in ports if port_identity is None else [p for p in ports if p.key.port == port_identity]:
                     attached.setdefault((domain, sdo, port.key.port), []).append(finding)
         checks: list[CheckResult] = []
@@ -153,11 +157,14 @@ class AnnounceAnalyzer:
             for port in ports:
                 profile = context.profile_for(port.key.domain, port.key.major_sdo_id)
                 states = merged_states(port.stream(MessageType.ANNOUNCE))
-                own = list(self._content_findings(port, states, profile))
+                events = self._content_events(states, profile)
+                own = list(self._content_findings(port, events))
                 findings.extend(own)
+                point_events.extend(_content_point_events(port, events))
+                point_events.extend(_condition_spans(port, states, profile))
                 related = (*attached.get((port.key.domain, port.key.major_sdo_id, port.key.port), []), *own)
                 checks.append(CheckResult(self.name, port.key, _summary(port, states), related))
-        return AnalyzerResult(tuple(findings), tuple(checks))
+        return AnalyzerResult(tuple(findings), tuple(checks), events=tuple(point_events))
 
     # -- grandmaster changes per domain ----------------------------------------------------
     def _grandmaster_changes(
@@ -236,9 +243,7 @@ class AnnounceAnalyzer:
         )
 
     # -- Announce content per port -----------------------------------------------------------
-    def _content_findings(
-        self, port: PortActivity, states: list[AnnounceChange], profile: Profile | None
-    ) -> Iterator[Finding]:
+    def _content_events(self, states: list[AnnounceChange], profile: Profile | None) -> _Events:
         policy = profile.clock_classes if profile is not None else IEEE1588_CLOCK_CLASSES
         events = _Events()
         self._initial(states[0], policy, events)
@@ -252,6 +257,9 @@ class AnnounceAnalyzer:
                     change,
                     f"priority1 {change.state.priority1} where {profile.name} requires {profile.priority1}",
                 )
+        return events
+
+    def _content_findings(self, port: PortActivity, events: _Events) -> Iterator[Finding]:
         for code, items in events.by_code.items():
             if len(items) == 1:
                 shown = items[0].text
@@ -372,6 +380,99 @@ class AnnounceAnalyzer:
 
 
 _TRACEABLE_NAMES = ((Flag.TIME_TRACEABLE, "timeTraceable"), (Flag.FREQUENCY_TRACEABLE, "frequencyTraceable"))
+
+
+_STATIC_CODES = frozenset({FindingCode.ANNOUNCE_PRIORITY1_PROFILE})
+"""Conformance of the content, not an event in time: no point event."""
+_CONDITION_CODES = frozenset(
+    {
+        FindingCode.ANNOUNCE_CLOCK_CLASS_HOLDOVER,
+        FindingCode.ANNOUNCE_CLOCK_CLASS_DEGRADED,
+        FindingCode.ANNOUNCE_CLOCK_CLASS_UNEXPECTED,
+        FindingCode.ANNOUNCE_TRACEABILITY_LOST,
+        FindingCode.ANNOUNCE_SYNC_UNCERTAIN,
+    }
+)
+"""Conditions that last: reported as one event spanning the period instead of the moment they began."""
+
+
+def _content_point_events(port: PortActivity, events: _Events) -> Iterator[PointEvent]:
+    """One event per Announce content change at or above warning (clockClass, traceability, ...)."""
+    stream = port.stream(MessageType.ANNOUNCE)[0]
+    subject = stream_subject(stream.key)
+    nominal = _nominal(stream)
+    for code, items in events.by_code.items():
+        if code.severity < Severity.WARNING or code in _STATIC_CODES or code in _CONDITION_CODES:
+            continue
+        for item in items:
+            yield point_event(code, subject, item.capture_ns, item.frame_no, nominal_ns=nominal)
+
+
+def _conditions(state: AnnounceState, policy: ClockClassPolicy, traceable_seen: int) -> set[FindingCode]:
+    found: set[FindingCode] = set()
+    category = policy.category(state.clock_class)
+    if category is None:
+        found.add(FindingCode.ANNOUNCE_CLOCK_CLASS_UNEXPECTED)
+    elif category is ClockCategory.HOLDOVER:
+        found.add(FindingCode.ANNOUNCE_CLOCK_CLASS_HOLDOVER)
+    elif category is ClockCategory.DEGRADED:
+        found.add(FindingCode.ANNOUNCE_CLOCK_CLASS_DEGRADED)
+    if traceable_seen & ~state.flags:
+        found.add(FindingCode.ANNOUNCE_TRACEABILITY_LOST)
+    if state.flags & Flag.SYNCHRONIZATION_UNCERTAIN:
+        found.add(FindingCode.ANNOUNCE_SYNC_UNCERTAIN)
+    return found
+
+
+def _condition_spans(port: PortActivity, states: list[AnnounceChange], profile: Profile | None) -> Iterator[PointEvent]:
+    """Holdover, degraded or unexpected clockClass, lost traceability and synchronizationUncertain as periods:
+    from the Announce that began the condition to the one that ended it (or the last Announce)."""
+    streams = port.stream(MessageType.ANNOUNCE)
+    stream = streams[0]
+    subject = stream_subject(stream.key)
+    nominal = _nominal(stream)
+    policy = profile.clock_classes if profile is not None else IEEE1588_CLOCK_CLASSES
+    last_ns = max(item.last_ns for item in streams)
+    open_since: dict[FindingCode, AnnounceChange] = {}
+    traceable_seen = 0
+    for change in states:
+        traceable_seen |= change.state.flags & _TRACEABLE
+        active = _conditions(change.state, policy, traceable_seen)
+        for code in [code for code in open_since if code not in active]:
+            began = open_since.pop(code)
+            yield _span(code, subject, began, change.capture_ns, nominal)
+        for code in active:
+            open_since.setdefault(code, change)
+    for code, began in open_since.items():
+        yield _span(code, subject, began, last_ns, nominal)
+
+
+def _span(code: FindingCode, subject: Subject, began: AnnounceChange, end_ns: int, nominal: int | None) -> PointEvent:
+    return point_event(
+        code,
+        subject,
+        max(end_ns, began.capture_ns),
+        began.frame_no,
+        nominal_ns=nominal,
+        value=max(end_ns - began.capture_ns, 0),
+        start_ns=began.capture_ns,
+        lasting=True,
+    )
+
+
+def _finding_events(finding: Finding, ports: list[PortActivity]) -> Iterator[PointEvent]:
+    """A grandmaster change (or concurrent grandmasters) as one event when the new grandmaster appears."""
+    if finding.severity < Severity.WARNING or finding.capture_ns_end is None or not finding.frame_nos:
+        return
+    streams = [stream for port in ports for stream in port.stream(MessageType.ANNOUNCE)]
+    stream = next((item for item in streams if str(item.key) == finding.stream_id), streams[0])
+    yield point_event(
+        FindingCode(finding.code),
+        stream_subject(stream.key),
+        finding.capture_ns_end,
+        finding.frame_nos[-1],
+        nominal_ns=_nominal(stream),
+    )
 
 
 def _flag_names(flags: int) -> str:

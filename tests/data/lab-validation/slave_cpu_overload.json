@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "scenario": "slave_cpu_overload",
+  "description": "8 non-RT CPU hogs (nice -20) share the slave ptp4l CPU between 20 s and 40 s",
+  "profile": "g8275.1",
+  "transport": "L2",
+  "capture_point": "slave",
+  "capture_node": "slave:eth0",
+  "domains": [
+    24
+  ],
+  "nominal": {
+    "sync_ms": 62.5,
+    "announce_ms": 125.0,
+    "delay_req_ms": 62.5
+  },
+  "nodes": [
+    {
+      "name": "gm",
+      "role": "grandmaster",
+      "netns": "pl-gm",
+      "interface": "eth0",
+      "mac": "66:eb:eb:fc:03:ee",
+      "clock_identity": "66ebeb.fffe.fc03ee",
+      "port_identity": "66ebeb.fffe.fc03ee-1",
+      "domain": 24,
+      "ip": null
+    },
+    {
+      "name": "slave",
+      "role": "slave",
+      "netns": "pl-slave",
+      "interface": "eth0",
+      "mac": "9a:88:27:c9:27:ad",
+      "clock_identity": "9a8827.fffe.c927ad",
+      "port_identity": "9a8827.fffe.c927ad-1",
+      "domain": 24,
+      "ip": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "kind": "cpu_overload",
+      "node": "slave",
+      "start_ns": 1796946751851827443,
+      "end_ns": 1796946771964719799,
+      "method": "native_stress_ng",
+      "params": {
+        "stressors": 8,
+        "stressor_policy": "SCHED_OTHER nice -20",
+        "cpu": 1,
+        "slave_ptp4l": "SCHED_OTHER nice 0 on CPU1",
+        "grandmaster_ptp4l": "SCHED_FIFO 50 on CPU0",
+        "capture": "tcpdump on CPU0"
+      },
+      "expected_hypotheses": [
+        "slave_ptp_app"
+      ],
+      "start_offset_s": 20.219611,
+      "end_offset_s": 40.332503,
+      "duration_s": 20.112892,
+      "start_utc": "2026-12-10T23:52:31.851827443Z",
+      "end_utc": "2026-12-10T23:52:51.964719799Z"
+    }
+  ],
+  "expected": {
+    "hypotheses": [
+      "slave_ptp_app"
+    ],
+    "acceptable": [
+      "slave_host"
+    ],
+    "affected_streams": [
+      "9a8827.fffe.c927ad-1"
+    ],
+    "unaffected_streams": [
+      "66ebeb.fffe.fc03ee-1"
+    ],
+    "signature": "Delay_Req transmission delayed/bunched by CPU contention (ptp4l nice 0 vs 8 non-RT hogs at nice -20); receive timestamps only mildly perturbed (shared host, a few ms) \u2014 the transmit side dominates; long stalls may let the slave port time out (see observations)",
+    "notes": ""
+  },
+  "observations": [
+    {
+      "t_ns": 1796946753816573126,
+      "node": "slave",
+      "text": "ptp4l[164.132]: slave port 1 (eth0): UNCALIBRATED to LISTENING on ANNOUNCE_RECEIPT_TIMEOUT_EXPIRES",
+      "offset_s": 22.184356
+    },
+    {
+      "t_ns": 1796946753816607397,
+      "node": "slave",
+      "text": "ptp4l[164.132]: slave selected best master clock 66ebeb.fffe.fc03ee",
+      "offset_s": 22.184391
+    },
+    {
+      "t_ns": 1796946753816610012,
+      "node": "slave",
+      "text": "ptp4l[164.132]: slave port 1 (eth0): LISTENING to UNCALIBRATED on RS_SLAVE",
+      "offset_s": 22.184393
+    }
+  ],
+  "postprocessing": [],
+  "derived_from": null,
+  "generator": {
+    "tool": "tools/lab/generate.py",
+    "version": "1.0.0",
+    "linuxptp": "4.0",
+    "kernel": "6.18.44-fc-v1523",
+    "python": "3.13.18",
+    "seed": "20261211",
+    "timestamping": "software (all namespaces share CLOCK_REALTIME; slaves free_running 1)",
+    "scheduling": "grandmaster ptp4l SCHED_FIFO 50; slaves SCHED_OTHER unless stated"
+  },
+  "pcap": {
+    "file": "slave_cpu_overload.pcap",
+    "sha256": "a527bf63b2dd25b91454ed62eb56cb28e2e35e0c94a077c63090a1c236916d3b",
+    "frames": 4117,
+    "linktype": 1,
+    "timestamp_precision": "ns",
+    "first_ns": 1796946731632216671,
+    "last_ns": 1796946791605597563,
+    "first_utc": "2026-12-10T23:52:11.632216671Z",
+    "duration_s": 59.973381
+  },
+  "verification": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "decode.types",
+        "passed": true,
+        "detail": "4117 PTP / 4117 frames; {'ANNOUNCE': 479, 'DELAY_REQ': 860, 'DELAY_RESP': 860, 'FOLLOW_UP': 959, 'SYNC': 959}"
+      },
+      {
+        "name": "decode.transport",
+        "passed": true,
+        "detail": "transport {'L2': 4117} (expected L2)"
+      },
+      {
+        "name": "decode.domains",
+        "passed": true,
+        "detail": "domains [24] (expected [24])"
+      },
+      {
+        "name": "capture.monotonic",
+        "passed": true,
+        "detail": "0 non-monotonic timestamps (informational, real tx/rx stamping order)"
+      },
+      {
+        "name": "rate.sync.gm",
+        "passed": true,
+        "detail": "median Sync gap 62.589 ms (nominal 62.5)"
+      },
+      {
+        "name": "unplanned.sync_rx.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max outside windows 0.328 ms at +4.756 s (frame 329) \u2264 10.0 ms"
+      },
+      {
+        "name": "sequence.outside_windows",
+        "passed": true,
+        "detail": "0 missing outside event windows, 0 inside"
+      },
+      {
+        "name": "e1.dreq_tx_gaps",
+        "passed": true,
+        "detail": "slave Delay_Req gaps > 2T (125.0 ms): inside 35, outside 0; max inside 1026.5 ms vs outside 125.1 ms"
+      },
+      {
+        "name": "e1.rx_minor.gm",
+        "passed": true,
+        "detail": "gm Sync rx |gap-nominal| max inside 0.553 ms (outside max 0.328) \u2264 10% of Delay_Req excess over 2T (901.5 ms)"
+      }
+    ]
+  }
+}

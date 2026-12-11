@@ -14,6 +14,7 @@ from ptp_analyzer.analysis.registry import ANALYZERS, select_analyzers
 from ptp_analyzer.capture.decap import PTP_UDP_PORTS
 from ptp_analyzer.capture.records import DEFAULT_MAX_BLOCK_SIZE, CaptureError
 from ptp_analyzer.cli.exit_codes import ExitCode
+from ptp_analyzer.episodes import find_episodes
 from ptp_analyzer.model.findings import Severity
 from ptp_analyzer.profiles.builtin import BUILTIN_PROFILES, Profile, profile_by_name, profile_names
 from ptp_analyzer.profiles.loader import ProfileFileError, load_profile_file
@@ -182,10 +183,14 @@ def run(argv: Sequence[str], stdout: TextIO, stderr: TextIO) -> int:
         return int(ExitCode.USAGE)
     verbosity = Verbosity.QUIET if arguments.quiet else Verbosity.VERBOSE if arguments.verbose else Verbosity.NORMAL
     report = TextReport(
-        result, display_path=str(arguments.file), verbosity=verbosity, fail_on=Severity.parse(arguments.fail_on)
+        result,
+        display_path=str(arguments.file),
+        verbosity=verbosity,
+        fail_on=Severity.parse(arguments.fail_on),
+        episodes=find_episodes(result),
     )
     _write(stdout, report.render())
-    return int(ExitCode.PROBLEMS if report.problems else ExitCode.OK)
+    return int(ExitCode.PROBLEMS if report.failed else ExitCode.OK)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
