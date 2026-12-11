@@ -120,8 +120,8 @@ v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-nod
 - **Episodes instead of averages:** a problem lasting 1 % of the capture is reported as an episode with
   start, end, duration and frame numbers, ready to be correlated with external logs.
 - **Fault-location hypotheses** with evidence: source, forward path, reverse path, overloaded master,
-  slave PTP application, slave host, capture artefact. The `--capture-point slave|mirror` option tells the
-  tool where the capture was taken.
+  slave PTP application, slave host, capture artefact. The `--capture-point slave|mirror|master` option
+  tells the tool where the capture was taken.
 - **Reports** as text and versioned JSON, meaningful exit codes, no third-party packages at runtime.
 
 | Increment | Scope | State |
@@ -130,8 +130,8 @@ v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-nod
 | P2 | pcap/pcapng reader, PTP decoder, message inventory | done |
 | P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges), profiles | done |
 | P4a | Capture-time analysis (A9–A11), episodes and incidents | done |
-| P4b | Fault-location hypotheses, `--capture-point` | next |
-| P5 | Text and JSON reports, full command line | planned |
+| P4b | Fault-location hypotheses, `--capture-point` | done |
+| P5 | Text and JSON reports, full command line | next |
 | P6 | Release 2.0.0, removal of v1 | planned |
 
 ### Trying v2
@@ -168,9 +168,20 @@ the streams involved and the worst value with its frame. A single deviating mess
 (info); two or more, or one that coincides with a protocol problem, make a warning. Incidents are listed
 before the inventory; spikes are only counted there and shown with `-v`.
 
+The **Hypotheses** section answers *where*: every incident at warning or above is matched against
+declarative rules and gets ranked hypotheses (`source`, `path_forward`, `path_reverse`, `master_overload`,
+`slave_ptp_app`, `slave_host`, `capture_artifact`), each `strong`, `moderate` or `weak`, with the episodes and
+frames behind it. What a signature means depends on where the capture was taken: irregular Sync reception in
+two independent grandmasters at once points at the slave host when captured on the slave, but at a shared
+network segment on a mirror port. Tell the tool with `--capture-point slave|mirror|master`; without it every
+hypothesis is listed with the capture points where it holds. Side effects (a late Delay_Resp behind a
+congested forward path, slaves pausing while the grandmaster changes) are recognised and kept weak.
+Hypotheses do not change the exit code. Rules and signals: [`docs/findings.md`](docs/findings.md#hypotheses-diagnosis).
+
 ```
 pip install -e .
-ptp-analyzer capture.pcapng                        # incidents, inventory, checks and findings
+ptp-analyzer capture.pcapng                        # hypotheses, incidents, inventory, checks, findings
+ptp-analyzer slave.pcap --capture-point slave      # hypotheses for a capture taken on the slave
 ptp-analyzer capture.pcap -v                       # everything expanded, info findings, all evidence frames
 ptp-analyzer capture.pcap -q                       # failing checks, warnings, errors and the result only
 ptp-analyzer capture.pcap --only sequence,two_step # selected checks
@@ -269,7 +280,7 @@ sudo python3 tools/lab/generate.py --out tests/data/lab-validation --seed 202612
 
 ```
 src/ptp_analyzer/     v2 package (in development)
-docs/                 v2 reference documents (finding codes, episodes)
+docs/                 v2 reference documents (finding codes, episodes, hypotheses)
 tests/                v2 tests, test builders and test data
 tools/lab/            generator and verifier of the lab corpus
 PtpAnalyzer.py        v1 entry point

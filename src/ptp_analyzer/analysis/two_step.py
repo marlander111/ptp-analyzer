@@ -13,7 +13,7 @@ from ptp_analyzer.analysis.evidence import make_finding, median, median_step, me
 from ptp_analyzer.analysis.labels import stream_label
 from ptp_analyzer.analysis.matching import Event, Matching, match_by_sequence, partner_stream
 from ptp_analyzer.analysis.subjects import point_event, stream_subject
-from ptp_analyzer.codec.enums import Flag, MessageType
+from ptp_analyzer.codec.enums import TWO_STEP_MASK, MessageType
 from ptp_analyzer.model.findings import Finding
 from ptp_analyzer.model.series import Metric, MetricSeries, PointEvent
 from ptp_analyzer.model.time import format_duration
@@ -59,7 +59,7 @@ def pair_sync(sync: Stream, follow_up: Stream | None, first_ns: int, last_ns: in
     """Pair one Sync stream with its Follow_Up stream; messages at the capture edges are not judged."""
     pairing = Pairing(sync, follow_up)
     for value in sync.flags:
-        if value & Flag.TWO_STEP:
+        if value & TWO_STEP_MASK:
             pairing.two_step += 1
         else:
             pairing.one_step += 1
@@ -78,7 +78,7 @@ def pair_sync(sync: Stream, follow_up: Stream | None, first_ns: int, last_ns: in
     matching: Matching = match_by_sequence(requests, responses, before_ns=EARLY_TOLERANCE_NS, after_ns=window)
     for request, found in matching.matched:
         index = request.tag
-        if not sync.flags[index] & Flag.TWO_STEP:
+        if not sync.flags[index] & TWO_STEP_MASK:
             pairing.flagless.append(index)
         delay = found[0].capture_ns - request.capture_ns
         pairing.delays.append(delay)
@@ -88,7 +88,7 @@ def pair_sync(sync: Stream, follow_up: Stream | None, first_ns: int, last_ns: in
     pairing.missing = [
         event.tag
         for event in matching.unanswered
-        if sync.flags[event.tag] & Flag.TWO_STEP and event.capture_ns <= last_ns - interval
+        if sync.flags[event.tag] & TWO_STEP_MASK and event.capture_ns <= last_ns - interval
     ]
     pairing.orphans = [event.tag for event in matching.orphans if event.capture_ns >= first_ns + interval]
     return pairing
@@ -144,8 +144,8 @@ class TwoStepAnalyzer:
         label = stream_label(sync.key)
         stream_id = str(sync.key)
         if pairing.two_step and pairing.one_step:
-            minority = Flag.TWO_STEP if pairing.two_step < pairing.one_step else 0
-            frames = [sync.frame_no[i] for i in range(sync.count) if sync.flags[i] & Flag.TWO_STEP == minority]
+            minority = TWO_STEP_MASK if pairing.two_step < pairing.one_step else 0
+            frames = [sync.frame_no[i] for i in range(sync.count) if sync.flags[i] & TWO_STEP_MASK == minority]
             yield make_finding(
                 FindingCode.TWO_STEP_FLAG_INCONSISTENT,
                 self.name,

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ptp_analyzer.capture.decap import Transport
-from ptp_analyzer.codec.enums import Flag, MessageType
+from ptp_analyzer.codec.enums import UNICAST_MASK, MessageType
 from ptp_analyzer.profiles.builtin import BUILTIN_PROFILES, DelayMechanism, Profile
 from ptp_analyzer.profiles.conformance import profile_conflicts
 from ptp_analyzer.streams.builder import StreamSet
@@ -60,7 +60,7 @@ def collect_evidence(streams: StreamSet) -> list[DomainEvidence]:
             evidence.mechanisms.add(DelayMechanism.E2E)
         if stream.key.message_type in _P2P_TYPES:
             evidence.mechanisms.add(DelayMechanism.P2P)
-        if stream.key.destination is not None or any(value & Flag.UNICAST for value in stream.flags):
+        if stream.key.destination is not None or any(value & UNICAST_MASK for value in stream.flags):
             evidence.unicast = True
         if stream.key.transport is Transport.L2:
             evidence.l2_destinations.update(mac for mac in stream.dst_macs if mac[0] & 1)

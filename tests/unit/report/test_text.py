@@ -9,7 +9,7 @@ from ptp_analyzer import __version__
 from ptp_analyzer.analysis import AnalysisOptions, run_analysis
 from ptp_analyzer.model import Severity
 from ptp_analyzer.report import TextReport, Verbosity, clean
-from ptp_analyzer.report.text import RULE_WIDTH
+from ptp_analyzer.report.layout import RULE_WIDTH
 from tests.builders import cases, ptp
 from tests.builders.capture_files import PcapngBuilder, pcap_bytes
 from tests.builders.synth import MasterSpec, Scenario, synthesize

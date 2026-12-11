@@ -29,7 +29,7 @@ from ptp_analyzer.analysis.exchanges import EARLY_TOLERANCE_NS, response_window
 from ptp_analyzer.analysis.matching import partner_stream
 from ptp_analyzer.analysis.robust import Step, StepRule, local_line, mad, piecewise_residuals, theil_sen
 from ptp_analyzer.analysis.subjects import port_subject, stream_subject
-from ptp_analyzer.codec.enums import Flag, MessageType
+from ptp_analyzer.codec.enums import TWO_STEP_MASK, MessageType
 from ptp_analyzer.model.findings import Finding
 from ptp_analyzer.model.series import Metric, MetricSeries, Subject
 from ptp_analyzer.model.time import NS_PER_SECOND, format_duration
@@ -286,13 +286,13 @@ def _pairs(leads: Timeline, follows: Timeline, *, before: int, after: int) -> It
 
 def _forward(context: AnalysisContext, port: PortActivity, sync: Stream) -> Relation | None:
     """Δ_fwd per Sync; ``None`` when two-step Sync have no Follow_Up stream at all."""
-    two_step = any(value & Flag.TWO_STEP for value in sync.flags)
+    two_step = any(value & TWO_STEP_MASK for value in sync.flags)
     follow = partner_stream(context.streams, sync, MessageType.FOLLOW_UP) if two_step else None
     if two_step and follow is None:
         return None
     t1 = array(
         "q",
-        (0 if flags & Flag.TWO_STEP else origin for flags, origin in zip(sync.flags, sync.timestamp_ns, strict=True)),
+        (0 if flags & TWO_STEP_MASK else origin for flags, origin in zip(sync.flags, sync.timestamp_ns, strict=True)),
     )
     correction = array("q", sync.correction_scaled)
     if follow is not None:
@@ -303,7 +303,7 @@ def _forward(context: AnalysisContext, port: PortActivity, sync: Stream) -> Rela
             after=FOLLOW_UP_WINDOW_NS,
         )
         for index, partner in pairs:
-            if sync.flags[index] & Flag.TWO_STEP:
+            if sync.flags[index] & TWO_STEP_MASK:
                 t1[index] = follow.timestamp_ns[partner]
                 correction[index] += follow.correction_scaled[partner]
     kept = [i for i in range(sync.count) if t1[i]]

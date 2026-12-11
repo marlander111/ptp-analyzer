@@ -7,6 +7,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from ptp_analyzer.analysis import AnalysisOptions, CheckStatus, run_analysis
+from ptp_analyzer.diagnosis import CapturePoint, diagnose
 from ptp_analyzer.episodes import find_episodes
 from ptp_analyzer.model import Severity
 from ptp_analyzer.profiles import profile_by_name
@@ -106,11 +107,19 @@ def test_hostile_captures_never_break_the_analysis(messages: list[dict[str, int 
         profile = profile_by_name(forced) if forced is not None else None
         run = run_analysis(path, AnalysisOptions(profile=profile))
         episodes = find_episodes(run)
-        for verbosity in Verbosity:
+        points = (CapturePoint.SLAVE, CapturePoint.MIRROR, CapturePoint.UNKNOWN)
+        for verbosity, point in zip(Verbosity, points, strict=True):
+            diagnosis = diagnose(run, episodes, point)
             report = TextReport(
-                run, display_path="hostile.pcap", verbosity=verbosity, fail_on=Severity.WARNING, episodes=episodes
+                run,
+                display_path="hostile.pcap",
+                verbosity=verbosity,
+                fail_on=Severity.WARNING,
+                episodes=episodes,
+                diagnosis=diagnosis,
             )
             assert report.render()
+            assert {item.incident for item in diagnosis.incidents} <= {item.id for item in episodes.incidents}
     for check in run.checks:
         assert check.status in CheckStatus
         assert all(finding in run.findings for finding in check.findings)
@@ -124,7 +133,7 @@ timing = st.lists(st.integers(-3_000_000_000, 3_000_000_000), min_size=40, max_s
 def test_hostile_timing_never_breaks_episodes(
     delays: list[int], origins: list[int], correction: int, lost: set[int]
 ) -> None:
-    """Long enough streams for trends, steps and episodes, with arbitrary reception delays, t1, t4 and
+    """Long enough streams for trends, steps, episodes and the diagnosis, with arbitrary reception delays, t1, t4 and
     correctionField values."""
     count = len(delays)
     records = master(
@@ -143,10 +152,21 @@ def test_hostile_timing_never_breaks_episodes(
         path.write_bytes(pcap_bytes(sorted(records, key=lambda record: record.ts_ns)))
         run = run_analysis(path, AnalysisOptions())
         episodes = find_episodes(run)
+        diagnoses = [diagnose(run, episodes, point) for point in CapturePoint]
         rendered = TextReport(
-            run, display_path="timing.pcap", verbosity=Verbosity.VERBOSE, fail_on=Severity.WARNING, episodes=episodes
+            run,
+            display_path="timing.pcap",
+            verbosity=Verbosity.VERBOSE,
+            fail_on=Severity.WARNING,
+            episodes=episodes,
+            diagnosis=diagnoses[-1],
         ).render()
     assert "Result" in rendered
+    for diagnosis in diagnoses:
+        listed = {result.hypothesis for item in diagnosis.incidents for result in item.hypotheses}
+        assert {result.hypothesis for result in diagnosis.summary} == listed
+        strengths = [item.strength for item in diagnosis.summary]
+        assert strengths == sorted(strengths, reverse=True)
     for episode in episodes.episodes:
         assert episode.start_ns <= episode.end_ns
         assert episode.severity <= Severity.WARNING

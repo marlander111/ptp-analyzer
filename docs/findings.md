@@ -267,3 +267,66 @@ long**, also below the protocol thresholds. Episodes do not change check statuse
   | `pdelay_responder` | 10 | 1 ms |
   | `dreq_gap` | 2.6 | 1.3 intervals (≈ 2.3 T above the median, as A7) |
   | `correction` | 10 | 100 µs |
+
+## Hypotheses (diagnosis)
+
+Incidents say *when*; hypotheses say **where the problem most likely is**. Every incident at warning or above
+is diagnosed; info incidents (single spikes) are not. Hypotheses never change check statuses or the exit code.
+
+- **Hypotheses** (stable names): `source` (grandmaster or master clock), `path_forward` (network master ->
+  slave), `path_reverse` (network slave -> master), `master_overload` (master or boundary clock overloaded),
+  `slave_ptp_app` (PTP application on the slave), `slave_host` (slave CPU, interrupts, network stack),
+  `capture_artifact` (the capture itself).
+- **Strength.** `strong`: the full signature is present and nothing in the incident contradicts it.
+  `moderate`: the signature fits, but an alternative cannot be excluded from this capture. `weak`: only side
+  effects or minor evidence point here.
+- **Signals.** The episodes of an incident are grouped into signals:
+
+  | Signal | Episodes |
+  |---|---|
+  | `source_state` | Announce events (grandmaster change, holdover, degraded clockClass, traceability lost, timescale change), sequence restart of a master stream |
+  | `source_timing` | `tx_timing`, `correction` (L1: the master's own timestamps) |
+  | `forward` | `delta_fwd`, `rx_timing`, `fup_delay`, `INTERVAL_CAPTURE_OUTLIERS`, `TWO_STEP_FUP_LATE`, duplicates and reordering of master streams |
+  | `forward_loss` | `SEQ_GAP`, `INTERVAL_GAP_TIMEOUT` of master streams, `TWO_STEP_FUP_MISSING` |
+  | `dreq_tx` | `dreq_gap`, `DREQ_GAP`, `PDELAY_REQ_GAP`, gaps, timeouts, duplicates and reordering of Delay_Req/Pdelay_Req streams |
+  | `reverse` | `delta_rev` |
+  | `response` | `dresp_turnaround`, `pdelay_turnaround`, `pdelay_responder`, `DRESP_MISSING`, `DRESP_LATE`, `PDELAY_RESP_LATE`, `PDELAY_TURNAROUND_NEGATIVE` |
+  | `capture` | `CAPTURE_SILENCE`; `RELATION_CAPTURE_CLOCK_STEP` inside the incident |
+  | `capture_drops` | `CAPTURE_DROPS` reported for the file, when the incident shows lost messages |
+
+  Reception irregularity (`forward`) is refined by the grandmasters it affects: *isolated* (one grandmaster;
+  another one is visible and unaffected), *single* (one grandmaster and no other visible), *multi* (different
+  grandmasters affected at the same time, within one nominal interval).
+- **Side effects and dominance.** A signal gives at most a weak hypothesis when it is a side effect of another
+  signal of the incident whose volume is at least 20 % of its own: `response` of `forward`, `forward_loss`,
+  `reverse` and `dreq_tx` (a Delay_Resp is delayed or lost on the forward path, by a reverse delay, or by a
+  pausing slave alike); `dreq_tx`, `response` and `forward_loss` of `source_state` (slaves pause while the
+  grandmaster changes); everything of `capture`. It is also weak when its volume (anomalies and occurrences)
+  is below 20 % of the largest other signal, or when it consists of single spikes only. `source_state`,
+  `capture` and `capture_drops` hold whatever their volume.
+- **Rules** (`--capture-point`; S strong, M moderate, W weak):
+
+  | Signal | slave | mirror | master |
+  |---|---|---|---|
+  | `source_state`, `source_timing` | source S | source S | source S |
+  | `forward` isolated | path_forward S, slave_host W | path_forward S | master_overload S |
+  | `forward` single | path_forward M, slave_host M | path_forward S | master_overload S |
+  | `forward` multi | slave_host S, path_forward W | path_forward S | path_forward M |
+  | `forward_loss` | path_forward M, source W | path_forward M, source W | source M |
+  | `dreq_tx` | slave_ptp_app S, slave_host W | slave_ptp_app M, slave_host M | slave_ptp_app M, slave_host M, path_reverse M |
+  | `reverse` | path_reverse S, master_overload W | path_reverse S, master_overload W | slave_ptp_app M, slave_host M, path_reverse M |
+  | `response` | master_overload M, path_reverse M | master_overload M, path_reverse M | master_overload S |
+  | `capture` | capture_artifact S | capture_artifact S | capture_artifact S |
+  | `capture_drops` | capture_artifact M | capture_artifact M | capture_artifact M |
+
+  A mirror does not see the slave's receive stalls; at the master, late Delay_Req cannot separate the slave
+  from the reverse path.
+- **Capture point `unknown`** (the default): every hypothesis with its strongest support over slave, mirror
+  and master, and the capture points where it has that strength.
+- **Ranking.** Per incident and in the summary (strongest support over all incidents): strength, then (with
+  `unknown`) the number of capture points where it holds and slave before mirror before master (tcpdump on the
+  slave is the usual capture), then the volume of evidence, then the order of the list above.
+- **Report.** Header line `Taken at`; section *Hypotheses* before *Incidents* with one entry per hypothesis
+  (moderate and strong ones, weak ones counted; all with evidence under `-v`); a `hypotheses:` line under each
+  incident (`signals:` too under `-v`); with `-q` one line per moderate or strong hypothesis. Incidents whose
+  signals match no rule are listed as unexplained.

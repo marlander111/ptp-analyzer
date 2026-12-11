@@ -34,7 +34,7 @@ from ptp_analyzer.analysis.evidence import (
 from ptp_analyzer.analysis.labels import stream_label
 from ptp_analyzer.analysis.matching import Event, match_by_sequence, partner_stream
 from ptp_analyzer.analysis.subjects import point_event, stream_subject
-from ptp_analyzer.codec.enums import Flag, MessageType
+from ptp_analyzer.codec.enums import TWO_STEP_MASK, MessageType
 from ptp_analyzer.model.findings import Finding
 from ptp_analyzer.model.series import Metric, MetricSeries, PointEvent
 from ptp_analyzer.model.time import format_duration
@@ -124,7 +124,7 @@ def log_segments(log_intervals: Sequence[int]) -> list[Segment]:
 
 def origin_times(stream: Stream, streams: StreamSet) -> list[int] | None:
     """t1 per message (0 = unknown): Follow_Up preciseOriginTimestamp for two-step Sync, else the origin."""
-    if stream.key.message_type == MessageType.SYNC and any(value & Flag.TWO_STEP for value in stream.flags):
+    if stream.key.message_type == MessageType.SYNC and any(value & TWO_STEP_MASK for value in stream.flags):
         follow = partner_stream(streams, stream, MessageType.FOLLOW_UP)
         if follow is None:
             return None

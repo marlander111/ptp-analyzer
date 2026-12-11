@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from ptp_analyzer.capture.decap import Frame, Transport
-from ptp_analyzer.codec.enums import LOG_INTERVAL_UNSPECIFIED, Flag, message_label
+from ptp_analyzer.codec.enums import LOG_INTERVAL_UNSPECIFIED, TWO_STEP_MASK, Flag, message_label
 from ptp_analyzer.codec.messages import (
     AnnounceBody,
     Body,
@@ -227,4 +227,4 @@ class Stream:
     def two_step_share(self) -> float:
         if not self.count:
             return 0.0
-        return sum(1 for value in self.flags if value & Flag.TWO_STEP) / self.count
+        return sum(1 for value in self.flags if value & TWO_STEP_MASK) / self.count

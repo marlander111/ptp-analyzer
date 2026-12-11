@@ -1,5 +1,5 @@
-"""Plain-text console report (design §7.8): header, incidents, inventory, per-session check results, findings,
-result.
+"""Plain-text console report (design §7.8): header, hypotheses, incidents, inventory, per-session check results,
+findings, result.
 
 Output is ASCII apart from ``µ`` so it survives legacy Windows code pages; every string that comes
 from the capture passes through :func:`clean`.
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
-from enum import IntEnum
 
 from ptp_analyzer import __version__
 from ptp_analyzer.analysis.checks import CheckResult, CheckStatus
@@ -23,17 +22,18 @@ from ptp_analyzer.codec.enums import (
     message_label,
 )
 from ptp_analyzer.codec.messages import clock_identity_text
+from ptp_analyzer.diagnosis import Diagnosis
 from ptp_analyzer.episodes import Episode, EpisodeResult, Incident, Source
 from ptp_analyzer.model.findings import Finding, Severity
 from ptp_analyzer.model.time import NS_PER_SECOND, format_duration, format_utc
 from ptp_analyzer.profiles.suggest import ProfileSuggestion
+from ptp_analyzer.report import hypotheses
+from ptp_analyzer.report.layout import RULE_WIDTH, Verbosity, field, heading, offset, plural
 from ptp_analyzer.report.sanitize import clean
 from ptp_analyzer.streams.builder import FrameSample
 from ptp_analyzer.streams.sessions import PortActivity, PortKey, Role, Topology
 from ptp_analyzer.streams.store import AnnounceState, Stream, format_address
 
-LABEL_WIDTH = 10
-RULE_WIDTH = 79
 FRAMES_SHOWN = 5
 SPIKES_SHOWN = 8
 _MESSAGE_ORDER = (
@@ -48,25 +48,6 @@ _MESSAGE_ORDER = (
     MessageType.SIGNALING,
     MessageType.MANAGEMENT,
 )
-
-
-class Verbosity(IntEnum):
-    QUIET = 0
-    NORMAL = 1
-    VERBOSE = 2
-
-
-def _heading(title: str) -> str:
-    """Section heading ruled to :data:`RULE_WIDTH`, e.g. ``Findings ----...``."""
-    return f"{title} ".ljust(RULE_WIDTH, "-")
-
-
-def _field(label: str, value: str) -> str:
-    return f"{label:<{LABEL_WIDTH}}{value}"
-
-
-def _plural(count: int, noun: str) -> str:
-    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
 def _frames(sample: FrameSample | Iterable[int], limit: int | None) -> str:
@@ -110,6 +91,7 @@ class TextReport:
         verbosity: Verbosity,
         fail_on: Severity,
         episodes: EpisodeResult | None = None,
+        diagnosis: Diagnosis | None = None,
     ) -> None:
         self._run = run
         self._context = run.context
@@ -117,6 +99,8 @@ class TextReport:
         self._verbosity = verbosity
         self._fail_on = fail_on
         self._episodes = episodes
+        self._diagnosis = diagnosis
+        self._diagnosed = {} if diagnosis is None else {item.incident: item for item in diagnosis.incidents}
 
     @property
     def problems(self) -> list[Finding]:
@@ -136,13 +120,15 @@ class TextReport:
     def render(self) -> str:
         if self._verbosity is Verbosity.QUIET:
             lines = [
+                *(hypotheses.quiet_lines(self._diagnosis) if self._diagnosis is not None else []),
                 *self._quiet_incidents(),
                 *self._quiet_checks(),
                 *self._findings(Severity.WARNING, header=False),
                 self._result(),
             ]
             return "\n".join(lines) + "\n"
-        blocks = [self._header(), self._incidents()]
+        diagnosis = hypotheses.section(self._diagnosis, self._verbosity) if self._diagnosis is not None else ""
+        blocks = [self._header(), diagnosis, self._incidents()]
         if "inventory" in self._run.results:
             blocks.extend([self._messages(), *self._domains(), self._not_analysed()])
         blocks.extend([self._checks(), self._findings_block(), "=" * RULE_WIDTH + "\n" + self._result()])
@@ -155,24 +141,26 @@ class TextReport:
         lines = [
             f"PTP Analyzer {__version__}",
             "=" * RULE_WIDTH,
-            _field("Capture", self._capture_line(context.capture)),
+            field("Capture", self._capture_line(context.capture)),
         ]
         if self._verbosity is Verbosity.VERBOSE:
             lines.extend(self._interfaces(context.capture))
         if accounting.first_ns is not None and accounting.last_ns is not None:
             span = accounting.last_ns - accounting.first_ns
             period = f"{format_utc(accounting.first_ns)} -> {format_utc(accounting.last_ns)} ({_duration(span)})"
-            lines.append(_field("Period", period))
+            lines.append(field("Period", period))
         lines.append(
-            _field(
+            field(
                 "Frames",
                 f"{accounting.packets} total, {accounting.ptp_messages} PTP, {accounting.not_analysed} not analysed",
             )
         )
         lines.extend(self._profiles(context.profiles))
+        if self._diagnosis is not None:
+            lines.append(field("Taken at", hypotheses.capture_point_text(self._diagnosis)))
         quality = self._run.results.get("capture_quality")
         if quality is not None and quality.summary:
-            lines.append(_field("Quality", clean(quality.summary)))
+            lines.append(field("Quality", clean(quality.summary)))
         return "\n".join(lines)
 
     def _capture_line(self, info: CaptureInfo) -> str:
@@ -184,7 +172,7 @@ class TextReport:
         if links:
             parts.append(", ".join(links))
         if len(info.interfaces) > 1:
-            parts.append(f"{len(info.interfaces)} interfaces in {_plural(info.sections, 'section')}")
+            parts.append(f"{len(info.interfaces)} interfaces in {plural(info.sections, 'section')}")
         return " - ".join(parts[:1]) + " (" + ", ".join(parts[1:]) + ")"
 
     def _interfaces(self, info: CaptureInfo) -> list[str]:
@@ -198,7 +186,7 @@ class TextReport:
                 drops = f", drops: interface {stats.if_drop if stats.if_drop is not None else '-'}"
                 drops += f" / OS {stats.os_drop if stats.os_drop is not None else '-'}"
             lines.append(
-                _field(
+                field(
                     "",
                     f"if {item.interface_id}{name}: {linktype_name(item.linktype)}, "
                     f"{_resolution(item.resolution_ns)}{snaplen}{drops}",
@@ -224,7 +212,7 @@ class TextReport:
                 text += f": {', '.join(reasons)}"
                 if caveats:
                     text += f"; but {', '.join(caveats)}"
-            lines.append(_field("Profile", text))
+            lines.append(field("Profile", text))
         return lines
 
     # -- incidents -------------------------------------------------------------------------
@@ -236,7 +224,7 @@ class TextReport:
         shown = [item for item in result.incidents if verbose or item.severity >= Severity.WARNING]
         hidden = len(result.incidents) - len(shown)
         title = "Incidents" if verbose else "Incidents (>= warning)"
-        lines = [_heading(title)]
+        lines = [heading(title)]
         if not shown:
             lines.append("  none")
         for incident in shown:
@@ -244,7 +232,7 @@ class TextReport:
         if hidden:
             origin = self._context.streams.accounting.first_ns or 0
             spikes = [item for item in result.incidents if item not in shown]
-            listed = ", ".join(f"#{item.id} {_offset(item.start_ns - origin)}" for item in spikes[:SPIKES_SHOWN])
+            listed = ", ".join(f"#{item.id} {offset(item.start_ns - origin)}" for item in spikes[:SPIKES_SHOWN])
             more = ", ..." if len(spikes) > SPIKES_SHOWN else ""
             lines.append(f"  short spikes (info, single anomalies, details with -v): {listed}{more}")
         if verbose and result.skipped:
@@ -254,11 +242,14 @@ class TextReport:
     def _incident(self, incident: Incident, verbose: bool) -> list[str]:
         origin = self._context.streams.accounting.first_ns or incident.start_ns
         head = (
-            f"  #{incident.id} {incident.severity.name:<8}{_offset(incident.start_ns - origin)} .. "
-            f"{_offset(incident.end_ns - origin)} ({format_duration(incident.duration_ns)})  "
+            f"  #{incident.id} {incident.severity.name:<8}{offset(incident.start_ns - origin)} .. "
+            f"{offset(incident.end_ns - origin)} ({format_duration(incident.duration_ns)})  "
             f"{format_utc(incident.start_ns)}"
         )
         lines = [head]
+        diagnosed = self._diagnosed.get(incident.id)
+        if diagnosed is not None and self._diagnosis is not None:
+            lines.extend(hypotheses.incident_lines(diagnosed, self._diagnosis.capture_point, self._verbosity))
         if verbose:
             for episode in incident.episodes:
                 lines.append(f"      E{episode.id} {_episode_line(episode, origin)}")
@@ -276,9 +267,9 @@ class TextReport:
             return []
         origin = self._context.streams.accounting.first_ns or 0
         return [
-            f"Incident #{incident.id} {incident.severity.name} {_offset(incident.start_ns - origin)} .. "
-            f"{_offset(incident.end_ns - origin)} ({format_duration(incident.duration_ns)}): "
-            f"{', '.join(incident.metrics)} ({_plural(len(incident.subjects), 'subject')})"
+            f"Incident #{incident.id} {incident.severity.name} {offset(incident.start_ns - origin)} .. "
+            f"{offset(incident.end_ns - origin)} ({format_duration(incident.duration_ns)}): "
+            f"{', '.join(incident.metrics)} ({plural(len(incident.subjects), 'subject')})"
             for incident in self._episodes.incidents
             if incident.severity >= Severity.WARNING
         ]
@@ -289,7 +280,7 @@ class TextReport:
         if not counts:
             return ""
         parts = [f"{message_label(value)} {counts[value]}" for value in sorted(counts, key=_order)]
-        return _heading("Messages") + "\n  " + ", ".join(parts)
+        return heading("Messages") + "\n  " + ", ".join(parts)
 
     def _domains(self) -> list[str]:
         topology = self._context.topology
@@ -298,8 +289,8 @@ class TextReport:
     def _domain(self, topology: Topology, domain: int) -> str:
         ports = [item for item in topology.ports if item.key.domain == domain]
         roles = Counter(role for item in ports for role in item.roles)
-        summary = ", ".join(_plural(roles[role], role.value) for role in Role if roles[role])
-        lines = [_heading(f"Domain {domain}: {summary}")]
+        summary = ", ".join(plural(roles[role], role.value) for role in Role if roles[role])
+        lines = [heading(f"Domain {domain}: {summary}")]
         for item in ports:
             lines.extend(self._port(item))
         for link in topology.peers:
@@ -363,7 +354,7 @@ class TextReport:
         else:
             details = [f"{len(streams)} unicast streams"]
         if message == MessageType.DELAY_RESP and item.served:
-            details.append(f"to {_plural(len(item.served), 'slave')}")
+            details.append(f"to {plural(len(item.served), 'slave')}")
         if message == MessageType.DELAY_REQ:
             if item.log_min_delay_req is not None:
                 details.append(f"logMinDelayReqInterval {item.log_min_delay_req} (from Delay_Resp)")
@@ -398,7 +389,7 @@ class TextReport:
         limit = None if self._verbosity is Verbosity.VERBOSE else FRAMES_SHOWN
         rows = [(sample, reason.description) for reason, sample in sorted(accounting.skipped.items())]
         rows += [(sample, reason.description) for reason, sample in sorted(accounting.decode_errors.items())]
-        lines = [_heading(f"Not analysed: {_plural(accounting.not_analysed, 'frame')}")]
+        lines = [heading(f"Not analysed: {plural(accounting.not_analysed, 'frame')}")]
         lines.extend(
             f"  {sample.count:>7}  {description:<46} frames {_frames(sample, limit)}" for sample, description in rows
         )
@@ -426,7 +417,7 @@ class TextReport:
         groups = self._check_groups()
         if not groups:
             return ""
-        lines = [_heading("Checks")]
+        lines = [heading("Checks")]
         for item, checks in groups:
             lines.append(self._session(item))
             passed = all(check.status is CheckStatus.PASS for check in checks)
@@ -454,10 +445,10 @@ class TextReport:
         verbose = self._verbosity is Verbosity.VERBOSE
         limit = None if verbose else FRAMES_SHOWN
         title = "Findings" if minimum <= Severity.INFO else f"Findings (>= {minimum.name.lower()})"
-        lines = [_heading(title)] if header else []
+        lines = [heading(title)] if header else []
         if not findings and header:
             hidden = sum(1 for finding in self._run.findings if finding.severity < minimum)
-            lines.append(f"  none ({_plural(hidden, 'info finding')}, shown with -v)" if hidden else "  none")
+            lines.append(f"  none ({plural(hidden, 'info finding')}, shown with -v)" if hidden else "  none")
         for finding in findings:
             lines.append(f"  {finding.severity.name:<8}{finding.code}  {clean(finding.message)}")
             evidence = self._when(finding, verbose)
@@ -478,9 +469,9 @@ class TextReport:
         start, end = finding.capture_ns_start, finding.capture_ns_end
         if origin is None or start is None:
             return []
-        text = f"at {_offset(start - origin)}"
+        text = f"at {offset(start - origin)}"
         if end is not None and end != start:
-            text += f" .. {_offset(end - origin)}"
+            text += f" .. {offset(end - origin)}"
         if verbose:
             text += f" ({format_utc(start)})"
         return [text]
@@ -494,16 +485,12 @@ class TextReport:
         incidents = self.problem_incidents
         threshold = self._fail_on.name.lower()
         if not problems and not incidents:
-            return _field("Result", f"OK - no findings at or above '{threshold}' (exit 0)")
+            return field("Result", f"OK - no findings at or above '{threshold}' (exit 0)")
         counts = Counter(finding.severity for finding in problems)
-        parts = [_plural(counts[severity], severity.name.lower()) for severity in sorted(counts, reverse=True)]
+        parts = [plural(counts[severity], severity.name.lower()) for severity in sorted(counts, reverse=True)]
         if incidents:
-            parts.append(_plural(len(incidents), "incident"))
-        return _field("Result", f"PROBLEMS - {', '.join(parts)} at or above '{threshold}' (exit 1)")
-
-
-def _offset(nanoseconds: int) -> str:
-    return f"+{nanoseconds / NS_PER_SECOND:.3f} s"
+            parts.append(plural(len(incidents), "incident"))
+        return field("Result", f"PROBLEMS - {', '.join(parts)} at or above '{threshold}' (exit 1)")
 
 
 def _anomalies(count: int) -> str:
@@ -522,7 +509,7 @@ def _group_text(episodes: list[Episode]) -> str:
         frame = min(episodes, key=lambda episode: episode.start_ns).worst_frame
         return f"held {format_duration(held)} from frame {frame}"
     if episodes[0].source is Source.EVENTS:
-        text = _plural(count, "occurrence")
+        text = plural(count, "occurrence")
         span = max(episode.end_ns for episode in episodes) - min(episode.start_ns for episode in episodes)
         if span:
             text += f" over {format_duration(span)}"
@@ -539,13 +526,13 @@ def _group_text(episodes: list[Episode]) -> str:
 
 
 def _episode_line(episode: Episode, origin: int) -> str:
-    when = f"{_offset(episode.start_ns - origin)} .. {_offset(episode.end_ns - origin)}"
+    when = f"{offset(episode.start_ns - origin)} .. {offset(episode.end_ns - origin)}"
     edges = " (open)" if episode.open_start or episode.open_end else ""
     head = f"{episode.severity.name:<8}{episode.metric:<20} {clean(episode.subject.label)} {when}{edges}"
     if episode.lasting:
         detail = f"held {format_duration(episode.duration_ns)}"
     elif episode.source is Source.EVENTS:
-        detail = _plural(episode.anomalies, "occurrence")
+        detail = plural(episode.anomalies, "occurrence")
     else:
         detail = _anomalies(episode.anomalies)
         detail += f", worst {_signed(episode.worst_ns)} at frame {episode.worst_frame}"
