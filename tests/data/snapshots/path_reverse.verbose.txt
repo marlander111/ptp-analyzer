@@ -1,0 +1,99 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   path_reverse.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+          if 0: Ethernet, 1 ns, snaplen 262144
+Period    2026-12-02T12:04:33.111601099Z -> 2026-12-02T12:05:33.070262873Z (59.959 s)
+Frames    6738 total, 6738 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domains 24, 25): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00, domain 25; but no delay-measurement messages seen
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; 35 timestamps out of order (max 77.26 µs); no silence; Sync interval jitter 51.7 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  1. path_reverse     strong    network path slave -> master
+     incident #2; if captured on slave or mirror
+       delta_rev slave e231df.fffe.d852b8-1 d24: 48 anomalies (E2, frame 3689)
+       dresp_turnaround slave e231df.fffe.d852b8-1 d24: 46 anomalies (E3, frame 3082)
+  2. slave_ptp_app    moderate  PTP application on the slave
+     incident #2; if captured on master
+       delta_rev slave e231df.fffe.d852b8-1 d24: 48 anomalies (E2, frame 3689)
+  3. slave_host       moderate  slave host (CPU, interrupts, network stack)
+     incident #2; if captured on master
+       delta_rev slave e231df.fffe.d852b8-1 d24: 48 anomalies (E2, frame 3689)
+  4. master_overload  weak      master or boundary clock overloaded
+     incident #2; if captured on slave, mirror or master
+       delta_rev slave e231df.fffe.d852b8-1 d24: 48 anomalies (E2, frame 3689)
+       dresp_turnaround slave e231df.fffe.d852b8-1 d24: 46 anomalies (E3, frame 3082)
+
+Incidents ---------------------------------------------------------------------
+  #1 INFO    +7.082 s .. +7.082 s (0 ns)  2026-12-02T12:04:40.193837557Z
+      E1 INFO    fup_delay            Sync from 0ed5bf.fffe.3ac33f-1 d25 +7.082 s .. +7.082 s: 1 anomaly, worst +4.211 ms at frame 797, baseline +43.18 µs MAD 12.66 µs threshold 3 ms; frames 797
+  #2 WARNING +20.286 s .. +39.331 s (19.045 s)  2026-12-02T12:04:53.397948351Z
+      hypotheses: path_reverse (strong @slave/mirror), slave_ptp_app (moderate @master), slave_host (moderate @master), master_overload (weak @slave/mirror/master)
+      signals: reverse 48, response 46 (side effect of reverse)
+      E2 WARNING delta_rev            slave e231df.fffe.d852b8-1 d24 +20.286 s .. +39.331 s: 48 anomalies, worst +22.37 ms at frame 3689, baseline -366 ns MAD 7.394 µs threshold 1 ms; frames 2275, 2287, 2469, 2479, 2585, ...
+      E3 WARNING dresp_turnaround     slave e231df.fffe.d852b8-1 d24 +20.286 s .. +39.331 s: 46 anomalies, worst +22.44 ms at frame 3082, baseline +102.5 µs MAD 19.06 µs threshold 3 ms; frames 2275, 2287, 2469, 2479, 2585, ...
+
+Messages ----------------------------------------------------------------------
+  Announce 958, Sync 1913, Follow_Up 1913, Delay_Req 977, Delay_Resp 977
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  master      5a99dc.fffe.063cec-1  5a:99:dc:06:3c:ec
+              GM 5a99dc.fffe.063cec, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+                L2, to 01:1b:19:00:00:00, seq 19..497, frames 7..6727
+              Sync                      956   16.0/s  log -4  two-step
+                L2, to 01:1b:19:00:00:00, seq 37..992, frames 8..6729
+              Follow_Up                 956   16.0/s  log -4
+                L2, to 01:1b:19:00:00:00, seq 37..992, frames 9..6730
+              Delay_Resp                977   16.3/s  log -4  to 1 slave
+                L2, to 01:1b:19:00:00:00, seq 35..1011, frames 4..6738
+  slave       e231df.fffe.d852b8-1  e2:31:df:d8:52:b8  -> master 5a99dc.fffe.063cec-1
+              Delay_Req                 977   16.3/s  logMinDelayReqInterval -4 (from Delay_Resp)  977 answered
+                L2, to 01:1b:19:00:00:00, seq 35..1011, frames 3..6737
+
+Domain 25: 1 master -----------------------------------------------------------
+  master      0ed5bf.fffe.3ac33f-1  0e:d5:bf:3a:c3:3f
+              GM 0ed5bf.fffe.3ac33f, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+                L2, to 01:1b:19:00:00:00, seq 19..497, frames 10..6728
+              Sync                      957   16.0/s  log -4  two-step
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 1..6732
+              Follow_Up                 957   16.0/s  log -4
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 2..6733
+
+Checks ------------------------------------------------------------------------
+Domain 24  master 5a99dc.fffe.063cec-1
+  announce     PASS  GM 5a99dc.fffe.063cec, clockClass 6 (locked to primary reference), 479 Announce
+  addressing   PASS  5a:99:dc:06:3c:ec -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 956, Follow_Up 956, Announce 479: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±665.6 µs, PTP ±671 µs p99; Announce 125 ms: capture ±1.292 ms p99
+  two_step     PASS  two-step, 956/956 Follow_Up, delay p50 34.61 µs p99 116.7 µs
+  delay_e2e    PASS  Delay_Resp 977 to 1 port
+  capture_relation PASS  delta_fwd Sync: MAD 3.916 µs, p99 33.8 µs, drift -0.020 ppm
+  correction   PASS  Sync/Follow_Up/Delay_Resp: always 0
+Domain 24  slave e231df.fffe.d852b8-1 -> master 5a99dc.fffe.063cec-1
+  addressing   PASS  e2:31:df:d8:52:b8 -> 01:1b:19:00:00:00
+  sequence     PASS  Delay_Req 977: continuous
+  delay_e2e    PASS  Delay_Req 977 (log -4 granted), 977/977 answered, response p50 102.5 µs p99 21.98 ms, longest pause 125.1 ms
+  capture_relation PASS  delta_rev slave: MAD 7.394 µs, p99 21.82 ms
+Domain 25  master 0ed5bf.fffe.3ac33f-1
+  announce     PASS  GM 0ed5bf.fffe.3ac33f, clockClass 6 (locked to primary reference), 479 Announce
+  addressing   PASS  0e:d5:bf:3a:c3:3f -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 957, Follow_Up 957, Announce 479: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±878 µs, PTP ±677.8 µs p99; Announce 125 ms: capture ±710.5 µs p99
+  two_step     PASS  two-step, 957/957 Follow_Up, delay p50 43.18 µs p99 142.1 µs
+  capture_relation PASS  delta_fwd Sync: MAD 2.525 µs, p99 24.97 µs, drift +0.022 ppm
+  correction   PASS  Sync/Follow_Up: always 0
+
+Findings ----------------------------------------------------------------------
+  INFO    RELATION_CAPTURE_CLOCK  Sync from 5a99dc.fffe.063cec-1 d24: capture clock on the PTP timescale, drift -0.020 ppm against the PTP time (median capture - t1 17.22 µs)
+          at +0.054 s .. +59.907 s (2026-12-02T12:04:33.165326192Z), frames 8
+          stream 5a99dc.fffe.063cec-1 Sync d24 L2
+  INFO    RELATION_CAPTURE_CLOCK  Sync from 0ed5bf.fffe.3ac33f-1 d25: capture clock on the PTP timescale, drift +0.022 ppm against the PTP time (median capture - t1 11.38 µs)
+          at +0.000 s .. +59.907 s (2026-12-02T12:04:33.111601099Z), frames 1
+          stream 0ed5bf.fffe.3ac33f-1 Sync d25 L2
+  INFO    CAPTURE_NON_MONOTONIC  35 PTP frames with a timestamp earlier than the previous frame (largest 77.26 µs back); usual for software timestamps of sent vs received frames
+          frames 557, 1398, 1727, 1919, 2688, 3304, 3468, 3555, 3662, 3678, 4070, 4570, 4662, 4674, 4718, 4790, 4896, 5036, 5105, 5113, ... (35 in total)
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

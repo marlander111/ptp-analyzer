@@ -1,0 +1,58 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   path_reverse.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+Period    2026-12-02T12:04:33.111601099Z -> 2026-12-02T12:05:33.070262873Z (59.959 s)
+Frames    6738 total, 6738 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domains 24, 25): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00, domain 25; but no delay-measurement messages seen
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; 35 timestamps out of order (max 77.26 µs); no silence; Sync interval jitter 51.7 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  1. path_reverse     strong    network path slave -> master
+     incident #2; if captured on slave or mirror
+  2. slave_ptp_app    moderate  PTP application on the slave
+     incident #2; if captured on master
+  3. slave_host       moderate  slave host (CPU, interrupts, network stack)
+     incident #2; if captured on master
+  + 1 weak hypothesis (side effects), shown with -v
+
+Incidents (>= warning) --------------------------------------------------------
+  #2 WARNING +20.286 s .. +39.331 s (19.045 s)  2026-12-02T12:04:53.397948351Z
+      hypotheses: path_reverse (strong @slave/mirror), slave_ptp_app (moderate @master), slave_host (moderate @master)
+      delta_rev         slave e231df.fffe.d852b8-1 d24: 48 anomalies, worst +22.37 ms at frame 3689 (threshold 1 ms)
+      dresp_turnaround  slave e231df.fffe.d852b8-1 d24: 46 anomalies, worst +22.44 ms at frame 3082 (threshold 3 ms)
+  short spikes (info, single anomalies, details with -v): #1 +7.082 s
+
+Messages ----------------------------------------------------------------------
+  Announce 958, Sync 1913, Follow_Up 1913, Delay_Req 977, Delay_Resp 977
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  master      5a99dc.fffe.063cec-1  5a:99:dc:06:3c:ec
+              GM 5a99dc.fffe.063cec, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+              Sync                      956   16.0/s  log -4  two-step
+              Follow_Up                 956   16.0/s  log -4
+              Delay_Resp                977   16.3/s  log -4  to 1 slave
+  slave       e231df.fffe.d852b8-1  e2:31:df:d8:52:b8  -> master 5a99dc.fffe.063cec-1
+              Delay_Req                 977   16.3/s  logMinDelayReqInterval -4 (from Delay_Resp)  977 answered
+
+Domain 25: 1 master -----------------------------------------------------------
+  master      0ed5bf.fffe.3ac33f-1  0e:d5:bf:3a:c3:3f
+              GM 0ed5bf.fffe.3ac33f, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+              Sync                      957   16.0/s  log -4  two-step
+              Follow_Up                 957   16.0/s  log -4
+
+Checks ------------------------------------------------------------------------
+Domain 24  master 5a99dc.fffe.063cec-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e, capture_relation, correction)
+Domain 24  slave e231df.fffe.d852b8-1 -> master 5a99dc.fffe.063cec-1
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
+Domain 25  master 0ed5bf.fffe.3ac33f-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, capture_relation, correction)
+
+Findings (>= warning) ---------------------------------------------------------
+  none (3 info findings, shown with -v)
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

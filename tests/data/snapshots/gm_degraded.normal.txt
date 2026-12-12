@@ -1,0 +1,59 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   gm_degraded.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+Period    2026-12-02T12:05:36.734441889Z -> 2026-12-02T12:06:46.671094767Z (69.937 s)
+Frames    5019 total, 5019 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domain 24): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 37.25 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  1. source           strong    time source (grandmaster or master clock)
+     incident #1; if captured on slave, mirror or master
+  + 4 weak hypotheses (side effects), shown with -v
+
+Incidents (>= warning) --------------------------------------------------------
+  #1 WARNING +20.212 s .. +50.252 s (30.039 s)  2026-12-02T12:05:56.946871334Z
+      hypotheses: source (strong @slave/mirror/master)
+      ANNOUNCE_CLOCK_CLASS_HOLDOVER  Announce from 3ad801.fffe.8e8a92-1 d24: held 15.021 s from frame 1454
+      ANNOUNCE_CLOCK_CLASS_DEGRADED  Announce from 3ad801.fffe.8e8a92-1 d24: held 15.018 s from frame 2540
+      ANNOUNCE_TRACEABILITY_LOST     Announce from 3ad801.fffe.8e8a92-1 d24: held 15.018 s from frame 2540
+      delta_fwd                      Sync from 3ad801.fffe.8e8a92-1 d24: 1 anomaly, worst +2.169 ms at frame 2848 (threshold 1 ms)
+      dresp_turnaround               slave da8ea8.fffe.90f291-1 d24: 1 anomaly, worst +3.892 ms at frame 3285 (threshold 3 ms)
+
+Messages ----------------------------------------------------------------------
+  Announce 559, Sync 1117, Follow_Up 1117, Delay_Req 1113, Delay_Resp 1113
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  master      3ad801.fffe.8e8a92-1  3a:d8:01:8e:8a:92
+              GM 3ad801.fffe.8e8a92, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128 (4 different Announce contents)
+              Announce                  559    8.0/s  log -3
+              Sync                     1117   16.0/s  log -4  two-step
+              Follow_Up                1117   16.0/s  log -4
+              Delay_Resp               1113   15.9/s  log -4  to 1 slave
+  slave       da8ea8.fffe.90f291-1  da:8e:a8:90:f2:91  -> master 3ad801.fffe.8e8a92-1
+              Delay_Req                1113   15.9/s  logMinDelayReqInterval -4 (from Delay_Resp)  1113 answered
+
+Checks ------------------------------------------------------------------------
+Domain 24  master 3ad801.fffe.8e8a92-1
+  announce     FAIL  GM 3ad801.fffe.8e8a92, clockClass 6 -> 7 -> 140 -> 6, traceability lost 1x, 559 Announce
+  addressing   PASS  3a:d8:01:8e:8a:92 -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 1117, Follow_Up 1117, Announce 559: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±774.1 µs, PTP ±578.5 µs p99; Announce 125 ms: capture ±959.7 µs p99
+  two_step     PASS  two-step, 1117/1117 Follow_Up, delay p50 29.93 µs p99 67.36 µs
+  delay_e2e    PASS  Delay_Resp 1113 to 1 port
+  capture_relation PASS  delta_fwd Sync: MAD 2.361 µs, p99 25.24 µs, drift -0.027 ppm
+  correction   PASS  Sync/Follow_Up/Delay_Resp: always 0
+Domain 24  slave da8ea8.fffe.90f291-1 -> master 3ad801.fffe.8e8a92-1
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
+
+Findings (>= warning) ---------------------------------------------------------
+  ERROR   ANNOUNCE_CLOCK_CLASS_DEGRADED  port 3ad801.fffe.8e8a92-1: clockClass 7 -> 140 (holdover out of specification, category 1)
+          at +35.234 s, frames 2540
+  WARNING ANNOUNCE_CLOCK_CLASS_HOLDOVER  port 3ad801.fffe.8e8a92-1: clockClass 6 -> 7 (holdover in specification)
+          at +20.212 s, frames 1454
+  WARNING ANNOUNCE_TRACEABILITY_LOST  port 3ad801.fffe.8e8a92-1: timeTraceable and frequencyTraceable cleared
+          at +35.234 s, frames 2540
+
+===============================================================================
+Result    PROBLEMS - 1 error at or above 'error' (exit 1)

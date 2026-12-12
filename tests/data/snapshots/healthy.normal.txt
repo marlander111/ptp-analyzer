@@ -1,0 +1,40 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   healthy.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+Period    2026-12-02T11:59:14.390951987Z -> 2026-12-02T12:00:14.342502554Z (59.952 s)
+Frames    4361 total, 4361 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domain 24): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 39.22 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  none (no incident at or above warning)
+
+Incidents (>= warning) --------------------------------------------------------
+  none
+  short spikes (info, single anomalies, details with -v): #1 +4.117 s, #2 +31.552 s
+
+Messages ----------------------------------------------------------------------
+  Announce 479, Sync 957, Follow_Up 957, Delay_Req 984, Delay_Resp 984
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  master      7a4732.fffe.df79ba-1  7a:47:32:df:79:ba
+              GM 7a4732.fffe.df79ba, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+              Sync                      957   16.0/s  log -4  two-step
+              Follow_Up                 957   16.0/s  log -4
+              Delay_Resp                984   16.4/s  log -4  to 1 slave
+  slave       820466.fffe.ba3a0f-1  82:04:66:ba:3a:0f  -> master 7a4732.fffe.df79ba-1
+              Delay_Req                 984   16.4/s  logMinDelayReqInterval -4 (from Delay_Resp)  984 answered
+
+Checks ------------------------------------------------------------------------
+Domain 24  master 7a4732.fffe.df79ba-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e, capture_relation, correction)
+Domain 24  slave 820466.fffe.ba3a0f-1 -> master 7a4732.fffe.df79ba-1
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
+
+Findings (>= warning) ---------------------------------------------------------
+  none (1 info finding, shown with -v)
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

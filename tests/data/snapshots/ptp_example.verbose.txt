@@ -1,0 +1,58 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   ptp_example.pcap (pcapng, little-endian, resolution 1 ns, Ethernet)
+          if 0 eth0: Ethernet, 1 ns, snaplen 262144, drops: interface 0 / OS -
+Period    2021-03-16T14:39:34.344368799Z -> 2021-03-16T14:39:41.123572402Z (6.779 s)
+Frames    128 total, 128 PTP, 0 not analysed
+Profile   gptp (assumed for domain 0): L2 transport, peer-to-peer delay mechanism, majorSdoId 1, domain 0 (profile default), destination 01:80:c2:00:00:0e
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; no drops reported; Sync interval jitter 135.9 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  none (no incident at or above warning)
+
+Incidents ---------------------------------------------------------------------
+  none
+  not evaluated: 2 series (too few samples)
+
+Messages ----------------------------------------------------------------------
+  Sync 55, Follow_Up 55, Pdelay_Req 6, Pdelay_Resp 6, Pdelay_Resp_Follow_Up 6
+
+Domain 0: 1 master, 2 peers ---------------------------------------------------
+  master/peer 112233.fffe.445566-6  11:22:33:44:55:66  majorSdoId 1
+              Sync                       55    8.0/s  log -3  two-step
+                L2, to 01:80:c2:00:00:0e, seq 34..88, frames 1..127
+              Follow_Up                  55    8.0/s  log -3
+                L2, to 01:80:c2:00:00:0e, seq 34..88, frames 2..128, TLVs 0x0003 (55)
+              Pdelay_Resp                 6    1.0/s
+                L2, to 01:80:c2:00:00:0e, seq 17530..17535, frames 18..113
+              Pdelay_Resp_Follow_Up       6    1.0/s
+                L2, to 01:80:c2:00:00:0e, seq 17530..17535, frames 19..114
+  peer        8c1645.fffe.9b9e11-1  8c:16:45:9b:9e:11  majorSdoId 1
+              Pdelay_Req                  6    1.0/s
+                L2, to 01:80:c2:00:00:0e, seq 17530..17535, frames 17..112
+  pdelay  8c1645.fffe.9b9e11-1 <-> 112233.fffe.445566-6: 6 requests, 6 responses, 6 follow-ups
+
+Checks ------------------------------------------------------------------------
+Domain 0  master/peer 112233.fffe.445566-6  majorSdoId 1
+  addressing   WARN  11:22:33:44:55:66 -> 01:80:c2:00:00:0e
+  sequence     PASS  Sync 55, Follow_Up 55: continuous
+  intervals    PASS  Sync 125 ms: capture ±2.85 ms, PTP ±2.883 ms p99
+  two_step     PASS  two-step, 55/55 Follow_Up, delay p50 5.647 ms p99 6.221 ms
+  capture_relation PASS  delta_fwd Sync: MAD 452.8 µs, p99 4.416 ms, drift +476.413 ppm
+  correction   PASS  Sync/Pdelay_Resp/Follow_Up/Pdelay_Resp_Follow_Up: always 0
+Domain 0  peer 8c1645.fffe.9b9e11-1  majorSdoId 1
+  addressing   PASS  8c:16:45:9b:9e:11 -> 01:80:c2:00:00:0e
+  sequence     PASS  Pdelay_Req 6: continuous
+  delay_p2p    PASS  Pdelay_Req 6 (log 0 profile default) -> 112233.fffe.445566-6, 6/6 answered, response p99 1.182 ms, turnaround p50 843.1 µs
+
+Findings ----------------------------------------------------------------------
+  WARNING ADDR_MULTICAST_SOURCE  port 112233.fffe.445566-6: Sync, Pdelay_Resp, Follow_Up, Pdelay_Resp_Follow_Up sent from group MAC address 11:22:33:44:55:66 (a source address must be individual)
+          at +0.000 s .. +6.779 s (2021-03-16T14:39:34.344368799Z), frames 1, 2, 18, 19
+          stream 112233.fffe.445566-6 Sync d0 L2
+  INFO    RELATION_CAPTURE_CLOCK  Sync from 112233.fffe.445566-6 d0: capture clock not aligned with this PTP time (offset 1614717283.424 s), drift +476.413 ppm against the PTP time (median capture - t1 1614717283.424 s)
+          at +0.000 s .. +6.773 s (2021-03-16T14:39:34.344368799Z), frames 1
+          stream 112233.fffe.445566-6 Sync d0 L2
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

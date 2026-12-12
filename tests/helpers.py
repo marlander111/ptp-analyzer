@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from functools import cache
 from pathlib import Path
 from typing import Any
+
+from jsonschema import Draft202012Validator
 
 from ptp_analyzer.analysis.pipeline import AnalysisOptions, AnalysisRun, run_analysis
 from ptp_analyzer.capture import CaptureInfo, CaptureReader, RawPacket
 from ptp_analyzer.capture.records import DEFAULT_MAX_BLOCK_SIZE
 from ptp_analyzer.model.findings import Finding, Severity
+from ptp_analyzer.report.schema import load_schema
 from tests.builders.capture_files import Record, pcap_bytes
 
 
@@ -44,3 +48,17 @@ def finding(run: AnalysisRun, code: str) -> Finding:
     matches = [item for item in run.findings if item.code == code]
     assert len(matches) == 1, f"expected one {code}, got {[str(item.code) for item in run.findings]}"
     return matches[0]
+
+
+@cache
+def report_validator() -> Draft202012Validator:
+    """Validator for ``report.json`` built from the schema shipped in the package."""
+    schema = load_schema()
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
+def schema_errors(document: Mapping[str, object]) -> list[str]:
+    """Schema violations of a report document as ``path: message`` lines (empty when valid)."""
+    errors = report_validator().iter_errors(document)
+    return [f"{'/'.join(str(part) for part in error.absolute_path)}: {error.message}" for error in errors]

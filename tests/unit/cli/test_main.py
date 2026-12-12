@@ -169,7 +169,7 @@ def test_run_writes_to_given_streams(healthy: Path) -> None:
     out, err = io.StringIO(), io.StringIO()
     assert cli_module.run([str(healthy), "-q"], out, err) == ExitCode.OK
     assert out.getvalue().startswith("Result    OK")
-    assert err.getvalue() == ""
+    assert err.getvalue().startswith("Report saved to " + str(Path("ptp-reports", "healthy.pcap")))
 
 
 def test_streams_without_reconfigure(healthy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -240,3 +240,39 @@ def test_help_explains_the_capture_point(capsys: pytest.CaptureFixture[str]) -> 
 
 def test_capture_point_defaults_to_unknown() -> None:
     assert build_parser().parse_args(["x.pcap"]).capture_point == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("argv", "attribute", "value"),
+    [
+        (["--max-block-size", "1k"], "max_block_size", 1024),
+        (["--max-block-size", "2M"], "max_block_size", 2 * 1024 * 1024),
+        (["--max-block-size", "64"], "max_block_size", 64),
+        (["--udp-ports", "1,65535"], "udp_ports", frozenset({1, 65535})),
+        (["--only", " inventory , sequence "], "only", ["inventory", "sequence"]),
+        (["--fail-on", "error"], "fail_on", "error"),
+        ([], "fail_on", "error"),
+    ],
+)
+def test_parsed_values(argv: list[str], attribute: str, value: object) -> None:
+    assert getattr(build_parser().parse_args(["x.pcap", *argv]), attribute) == value
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--max-block-size", "63"], "size must be at least 64 bytes"),
+        (["--udp-ports", "65536"], "ports must be in 1-65535"),
+        (["--only", ","], "expected a comma-separated list of analyzer names"),
+    ],
+)
+def test_rejected_values(argv: list[str], message: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["x.pcap", *argv]) == ExitCode.USAGE
+    assert message in capsys.readouterr().err
+
+
+def test_unknown_analyzer_prints_usage(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["x.pcap", "--only", "bogus"]) == ExitCode.USAGE
+    err = capsys.readouterr().err
+    assert err.startswith("usage: ptp-analyzer")
+    assert "unknown analyzer" in err
