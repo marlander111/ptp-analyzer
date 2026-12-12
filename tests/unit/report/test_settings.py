@@ -51,7 +51,7 @@ def test_input_file_stat(tmp_path: Path) -> None:
 
 
 def test_input_file_stat_of_a_missing_file(tmp_path: Path) -> None:
-    with pytest.raises(OSError, match="No such file"):
+    with pytest.raises(FileNotFoundError):
         InputFile.stat(tmp_path / "missing.pcap")
 
 
