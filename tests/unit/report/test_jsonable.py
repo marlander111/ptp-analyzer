@@ -35,6 +35,13 @@ def test_scalars_pass_through() -> None:
     ]
 
 
+def test_scalar_types_are_kept() -> None:
+    assert to_json(True) is True
+    assert to_json(False) is False
+    assert type(to_json(7)) is int
+    assert type(to_json(2.5)) is float
+
+
 def test_non_finite_floats_become_null() -> None:
     assert [to_json(value) for value in (math.nan, math.inf, -math.inf)] == [None, None, None]
 
@@ -83,6 +90,45 @@ def test_nesting_is_bounded() -> None:
         depth += 1
     assert isinstance(node, str)
     assert depth == MAX_DEPTH
+
+
+def _depth(node: JsonValue) -> tuple[int, JsonValue]:
+    depth = 0
+    while True:
+        if isinstance(node, dict) and node:
+            node = next(iter(node.values()))
+        elif isinstance(node, list) and node:
+            node = node[0]
+        else:
+            return depth, node
+        depth += 1
+
+
+def test_nested_mappings_are_bounded() -> None:
+    deep: dict[str, object] = {}
+    current = deep
+    for _ in range(MAX_DEPTH * 10):
+        inner: dict[str, object] = {}
+        current["k"] = inner
+        current = inner
+    depth, leaf = _depth(to_json(deep))
+    assert (depth, isinstance(leaf, str)) == (MAX_DEPTH, True)
+
+
+def test_nested_sets_are_bounded() -> None:
+    deep: object = frozenset()
+    for _ in range(MAX_DEPTH * 10):
+        deep = frozenset({deep})
+    depth, leaf = _depth(to_json(deep))
+    assert (depth, isinstance(leaf, str)) == (MAX_DEPTH, True)
+
+
+def test_depth_limit_counts_from_the_top() -> None:
+    nested: object = "leaf"
+    for _ in range(MAX_DEPTH):
+        nested = {"k": nested}
+    assert _depth(to_json(nested)) == (MAX_DEPTH, "leaf")
+    assert _depth(to_json({"k": nested}))[1] != "leaf"
 
 
 _LEAVES = st.one_of(

@@ -120,3 +120,8 @@ def test_fingerprint_changes_with_the_tool_version(monkeypatch: pytest.MonkeyPat
     before = fingerprint(SOURCE, SETTINGS)
     monkeypatch.setattr("ptp_analyzer.report.settings.__version__", "9.9.9")
     assert fingerprint(SOURCE, SETTINGS) != before
+
+
+def test_fingerprint_of_a_non_ascii_name() -> None:
+    polish = dataclasses.replace(SOURCE, name="zażółć.pcap")
+    assert fingerprint(polish, SETTINGS) != fingerprint(SOURCE, SETTINGS)

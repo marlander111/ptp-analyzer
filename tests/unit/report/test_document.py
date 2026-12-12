@@ -17,6 +17,7 @@ from ptp_analyzer.model.findings import Finding, Severity
 from ptp_analyzer.report.document import TOOL_NAME, JsonReport
 from ptp_analyzer.report.outcome import Outcome
 from ptp_analyzer.report.settings import SCHEMA_VERSION, Format, InputFile, ReportSettings
+from ptp_analyzer.streams.store import Stream
 from tests.builders import cases
 from tests.builders.cases import AUDIT_CASES, EDGE_CASES, BuiltCase
 from tests.helpers import schema_errors, write
@@ -234,3 +235,55 @@ def test_no_ptp_traffic(tmp_path: Path) -> None:
     assert document["streams"] == []
     assert document["capture"]["ptp_messages"] == 0
     assert schema_errors(document) == []
+
+
+def test_port_links_and_summaries(tmp_path: Path) -> None:
+    case = cases.two_masters_three_slaves()
+    path = write(tmp_path, case.content, "c.pcap")
+    run = run_analysis(path, AnalysisOptions())
+    document = build(path, run)
+    ports = {item["port"]: item for item in document["topology"]["ports"]}
+    for item in run.context.topology.ports:
+        expected = None if item.master is None else str(item.master)
+        assert ports[str(item.key.port)]["master"] == expected
+    assert any(item["master"] is None for item in ports.values())
+    assert any(item["master"] is not None for item in ports.values())
+    quality = run.results["capture_quality"].summary
+    assert quality
+    assert document["capture"]["quality"] == quality
+    summaries = {item["name"]: item["summary"] for item in document["analyzers"]}
+    assert summaries["capture_quality"] == quality
+    assert summaries["sequence"] is None
+
+
+def test_peer_links(tmp_path: Path) -> None:
+    case = cases.peer_delay_gptp()
+    path = write(tmp_path, case.content, "c.pcap")
+    run = run_analysis(path, AnalysisOptions())
+    peers = build(path, run)["topology"]["peers"]
+    assert len(peers) == len(run.context.topology.peers) > 0
+    for item, link in zip(peers, run.context.topology.peers, strict=True):
+        assert item["requester"] == str(link.requester)
+        assert item["responder"] == (None if link.responder is None else str(link.responder))
+        assert item["requests"] == link.requests
+
+
+def test_stream_times(tmp_path: Path) -> None:
+    case = cases.udp_ipv4()
+    path = write(tmp_path, case.content, "c.pcap")
+    run = run_analysis(path, AnalysisOptions())
+    streams = build(path, run)["streams"]
+    for item, stream in zip(streams, run.context.streams.streams.values(), strict=True):
+        assert (item["first_ns"], item["last_ns"]) == (stream.first_ns, stream.last_ns)
+        assert item["first_utc"].endswith("Z")
+
+
+def test_empty_stream_has_no_times(tmp_path: Path) -> None:
+    case = cases.udp_ipv4()
+    path = write(tmp_path, case.content, "c.pcap")
+    run = run_analysis(path, AnalysisOptions())
+    key, stream = next(iter(run.context.streams.streams.items()))
+    run.context.streams.streams[key] = Stream(stream.key)
+    item = build(path, run)["streams"][0]
+    assert (item["count"], item["first_ns"], item["last_ns"], item["first_utc"]) == (0, None, None, None)
+    assert item["rate_per_s"] is None

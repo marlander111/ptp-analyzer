@@ -42,7 +42,7 @@ def safe_name(name: str) -> str:
     if stem.upper() in _RESERVED:
         text = f"{stem}_{dot}{rest}"
     text = text[:MAX_NAME_LENGTH].rstrip(" .")
-    return text if text and text not in {".", ".."} else FALLBACK_NAME
+    return text or FALLBACK_NAME
 
 
 def check_writable(directory: Path) -> None:
