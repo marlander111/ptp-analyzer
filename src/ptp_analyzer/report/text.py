@@ -29,6 +29,7 @@ from ptp_analyzer.model.time import NS_PER_SECOND, format_duration, format_utc
 from ptp_analyzer.profiles.suggest import ProfileSuggestion
 from ptp_analyzer.report import hypotheses
 from ptp_analyzer.report.layout import RULE_WIDTH, Verbosity, field, heading, offset, plural
+from ptp_analyzer.report.outcome import Outcome
 from ptp_analyzer.report.sanitize import clean
 from ptp_analyzer.streams.builder import FrameSample
 from ptp_analyzer.streams.sessions import PortActivity, PortKey, Role, Topology
@@ -101,21 +102,20 @@ class TextReport:
         self._episodes = episodes
         self._diagnosis = diagnosis
         self._diagnosed = {} if diagnosis is None else {item.incident: item for item in diagnosis.incidents}
+        self._outcome = Outcome.evaluate(run, episodes, fail_on)
 
     @property
     def problems(self) -> list[Finding]:
-        return [finding for finding in self._run.findings if finding.severity >= self._fail_on]
+        return list(self._outcome.problems)
 
     @property
     def problem_incidents(self) -> list[Incident]:
         """Incidents at or above ``--fail-on`` (they are at most warnings)."""
-        if self._episodes is None:
-            return []
-        return [incident for incident in self._episodes.incidents if incident.severity >= self._fail_on]
+        return list(self._outcome.problem_incidents)
 
     @property
     def failed(self) -> bool:
-        return bool(self.problems or self.problem_incidents)
+        return self._outcome.failed
 
     def render(self) -> str:
         if self._verbosity is Verbosity.QUIET:

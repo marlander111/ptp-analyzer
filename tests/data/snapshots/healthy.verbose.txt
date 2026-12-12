@@ -1,0 +1,60 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   healthy.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+          if 0: Ethernet, 1 ns, snaplen 262144
+Period    2026-12-02T11:59:14.390951987Z -> 2026-12-02T12:00:14.342502554Z (59.952 s)
+Frames    4361 total, 4361 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domain 24): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 39.22 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  none (no incident at or above warning)
+
+Incidents ---------------------------------------------------------------------
+  #1 INFO    +4.117 s .. +4.117 s (0 ns)  2026-12-02T11:59:18.508401584Z
+      E1 INFO    dresp_turnaround     slave 820466.fffe.ba3a0f-1 d24 +4.117 s .. +4.117 s: 1 anomaly, worst +3.158 ms at frame 296, baseline +185 µs MAD 39.07 µs threshold 3 ms; frames 296
+  #2 INFO    +31.552 s .. +31.552 s (0 ns)  2026-12-02T11:59:45.943073867Z
+      E2 INFO    delta_fwd            Sync from 7a4732.fffe.df79ba-1 d24 +31.552 s .. +31.552 s: 1 anomaly, worst +6.175 ms at frame 2266, baseline -43 ns MAD 2.136 µs threshold 1 ms; frames 2266
+
+Messages ----------------------------------------------------------------------
+  Announce 479, Sync 957, Follow_Up 957, Delay_Req 984, Delay_Resp 984
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  master      7a4732.fffe.df79ba-1  7a:47:32:df:79:ba
+              GM 7a4732.fffe.df79ba, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+                L2, to 01:1b:19:00:00:00, seq 19..497, frames 5..4355
+              Sync                      957   16.0/s  log -4  two-step
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 3..4356
+              Follow_Up                 957   16.0/s  log -4
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 4..4357
+              Delay_Resp                984   16.4/s  log -4  to 1 slave
+                L2, to 01:1b:19:00:00:00, seq 31..1014, frames 2..4361
+  slave       820466.fffe.ba3a0f-1  82:04:66:ba:3a:0f  -> master 7a4732.fffe.df79ba-1
+              Delay_Req                 984   16.4/s  logMinDelayReqInterval -4 (from Delay_Resp)  984 answered
+                L2, to 01:1b:19:00:00:00, seq 31..1014, frames 1..4360
+
+Checks ------------------------------------------------------------------------
+Domain 24  master 7a4732.fffe.df79ba-1
+  announce     PASS  GM 7a4732.fffe.df79ba, clockClass 6 (locked to primary reference), 479 Announce
+  addressing   PASS  7a:47:32:df:79:ba -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 957, Follow_Up 957, Announce 479: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±534.4 µs, PTP ±526.3 µs p99; Announce 125 ms: capture ±500.1 µs p99
+  two_step     PASS  two-step, 957/957 Follow_Up, delay p50 29.56 µs p99 71.83 µs
+  delay_e2e    PASS  Delay_Resp 984 to 1 port
+  capture_relation PASS  delta_fwd Sync: MAD 2.136 µs, p99 18.84 µs, drift +0.015 ppm
+  correction   PASS  Sync/Follow_Up/Delay_Resp: always 0
+Domain 24  slave 820466.fffe.ba3a0f-1 -> master 7a4732.fffe.df79ba-1
+  addressing   PASS  82:04:66:ba:3a:0f -> 01:1b:19:00:00:00
+  sequence     PASS  Delay_Req 984: continuous
+  delay_e2e    PASS  Delay_Req 984 (log -4 granted), 984/984 answered, response p50 185 µs p99 496.1 µs, longest pause 125.2 ms
+  capture_relation PASS  delta_rev slave: MAD 3.196 µs, p99 40.24 µs
+
+Findings ----------------------------------------------------------------------
+  INFO    RELATION_CAPTURE_CLOCK  Sync from 7a4732.fffe.df79ba-1 d24: capture clock on the PTP timescale, drift +0.015 ppm against the PTP time (median capture - t1 12.83 µs)
+          at +0.023 s .. +59.926 s (2026-12-02T11:59:14.413985555Z), frames 3
+          stream 7a4732.fffe.df79ba-1 Sync d24 L2
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

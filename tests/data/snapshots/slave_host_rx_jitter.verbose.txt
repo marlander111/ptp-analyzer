@@ -1,0 +1,118 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   slave_host_rx_jitter.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+          if 0: Ethernet, 1 ns, snaplen 262144
+Period    2026-12-02T12:02:25.181500328Z -> 2026-12-02T12:03:25.144631956Z (59.963 s)
+Frames    6692 total, 6692 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domains 24, 25): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00, domain 25; but no delay-measurement messages seen
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 54.84 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  1. slave_host       strong    slave host (CPU, interrupts, network stack)
+     incidents #2, #4; if captured on slave
+       delta_fwd Sync from 9e8271.fffe.94656f-1 d25: 9 anomalies (E3, E6, E10, E16, frame 2313)
+       delta_fwd Sync from ca7f9a.fffe.009eba-1 d24: 7 anomalies (E4, E7, E13, E15, frame 2454)
+       rx_timing Announce from 9e8271.fffe.94656f-1 d25: 3 anomalies (E5, E12, frame 2482)
+  2. path_forward     strong    network path master -> slave
+     incidents #2, #4; if captured on mirror
+       delta_fwd Sync from 9e8271.fffe.94656f-1 d25: 9 anomalies (E3, E6, E10, E16, frame 2313)
+       delta_fwd Sync from ca7f9a.fffe.009eba-1 d24: 7 anomalies (E4, E7, E13, E15, frame 2454)
+       rx_timing Announce from 9e8271.fffe.94656f-1 d25: 3 anomalies (E5, E12, frame 2482)
+  3. master_overload  weak      master or boundary clock overloaded
+     incidents #2, #4; if captured on slave, mirror or master
+       dresp_turnaround slave 42bbff.fffe.a164d8-1 d24: 13 anomalies (E2, E9, E11, E14, frame 2311)
+  4. path_reverse     weak      network path slave -> master
+     incidents #2, #4; if captured on slave or mirror
+       dresp_turnaround slave 42bbff.fffe.a164d8-1 d24: 13 anomalies (E2, E9, E11, E14, frame 2311)
+
+Incidents ---------------------------------------------------------------------
+  #1 INFO    +1.633 s .. +1.633 s (0 ns)  2026-12-02T12:02:26.814505313Z
+      E1 INFO    delta_fwd            Sync from ca7f9a.fffe.009eba-1 d24 +1.633 s .. +1.633 s: 1 anomaly, worst +3.023 ms at frame 193, baseline +22 ns MAD 3.329 µs threshold 1 ms; frames 193
+  #2 WARNING +20.399 s .. +24.971 s (4.572 s)  2026-12-02T12:02:45.580241395Z
+      hypotheses: slave_host (strong @slave), path_forward (strong @mirror), master_overload (weak @slave/mirror/master), path_reverse (weak @slave/mirror)
+      signals: forward/multi 8, response 8 (side effect of forward)
+      E2 WARNING dresp_turnaround     slave 42bbff.fffe.a164d8-1 d24 +20.399 s .. +24.962 s: 8 anomalies, worst +13.59 ms at frame 2311, baseline +95.79 µs MAD 17.52 µs threshold 3 ms; frames 2311, 2336, 2413, 2451, 2452, ...
+      E3 WARNING delta_fwd            Sync from 9e8271.fffe.94656f-1 d25 +20.412 s .. +21.098 s: 2 anomalies, worst +6.722 ms at frame 2313, baseline +14 ns MAD 2.186 µs threshold 1 ms; frames 2313, 2386
+      E4 WARNING delta_fwd            Sync from ca7f9a.fffe.009eba-1 d24 +21.642 s .. +21.886 s: 2 anomalies, worst +11.39 ms at frame 2454, baseline +22 ns MAD 3.329 µs threshold 1 ms; frames 2454, 2483
+      E5 INFO    rx_timing            Announce from 9e8271.fffe.94656f-1 d25 +21.886 s .. +21.886 s: 1 anomaly, worst +10.93 ms at frame 2482, baseline +172.5 µs MAD 49.8 µs threshold 5 ms; frames 2482
+      E6 INFO    delta_fwd            Sync from 9e8271.fffe.94656f-1 d25 +23.671 s .. +23.671 s: 1 anomaly, worst +6.654 ms at frame 2682, baseline +14 ns MAD 2.186 µs threshold 1 ms; frames 2682
+      E7 WARNING delta_fwd            Sync from ca7f9a.fffe.009eba-1 d24 +24.085 s .. +24.971 s: 2 anomalies, worst +14.33 ms at frame 2830, baseline +22 ns MAD 3.329 µs threshold 1 ms; frames 2727, 2830
+  #3 INFO    +26.264 s .. +26.264 s (0 ns)  2026-12-02T12:02:51.445497101Z
+      E8 INFO    rx_timing            Announce from 9e8271.fffe.94656f-1 d25 +26.264 s .. +26.264 s: 1 anomaly, worst +7.294 ms at frame 2972, baseline +172.5 µs MAD 49.8 µs threshold 5 ms; frames 2972
+  #4 WARNING +26.972 s .. +34.956 s (7.984 s)  2026-12-02T12:02:52.153437922Z
+      hypotheses: slave_host (strong @slave), path_forward (strong @mirror), master_overload (weak @slave/mirror/master), path_reverse (weak @slave/mirror)
+      signals: forward/multi 11, response 5 (side effect of forward)
+      E9 WARNING dresp_turnaround     slave 42bbff.fffe.a164d8-1 d24 +26.972 s .. +27.325 s: 2 anomalies, worst +4.091 ms at frame 3083, baseline +95.79 µs MAD 17.52 µs threshold 3 ms; frames 3047, 3083
+      E10 WARNING delta_fwd            Sync from 9e8271.fffe.94656f-1 d25 +27.743 s .. +31.446 s: 4 anomalies, worst +12.97 ms at frame 3270, baseline +14 ns MAD 2.186 µs threshold 1 ms; frames 3130, 3270, 3490, 3549
+      E11 INFO    dresp_turnaround     slave 42bbff.fffe.a164d8-1 d24 +29.336 s .. +29.336 s: 1 anomaly, worst +6.652 ms at frame 3307, baseline +95.79 µs MAD 17.52 µs threshold 3 ms; frames 3307
+      E12 WARNING rx_timing            Announce from 9e8271.fffe.94656f-1 d25 +29.645 s .. +30.521 s: 2 anomalies, worst +8.647 ms at frame 3344, baseline +172.5 µs MAD 49.8 µs threshold 5 ms; frames 3344, 3444
+      E13 WARNING delta_fwd            Sync from ca7f9a.fffe.009eba-1 d24 +29.732 s .. +30.359 s: 2 anomalies, worst +11.1 ms at frame 3425, baseline +22 ns MAD 3.329 µs threshold 1 ms; frames 3350, 3425
+      E14 WARNING dresp_turnaround     slave 42bbff.fffe.a164d8-1 d24 +32.300 s .. +34.220 s: 2 anomalies, worst +5.091 ms at frame 3641, baseline +95.79 µs MAD 17.52 µs threshold 3 ms; frames 3641, 3851
+      E15 INFO    delta_fwd            Sync from ca7f9a.fffe.009eba-1 d24 +33.552 s .. +33.552 s: 1 anomaly, worst +6.628 ms at frame 3783, baseline +22 ns MAD 3.329 µs threshold 1 ms; frames 3783
+      E16 WARNING delta_fwd            Sync from 9e8271.fffe.94656f-1 d25 +33.764 s .. +34.956 s: 2 anomalies, worst +3.789 ms at frame 3804, baseline +14 ns MAD 2.186 µs threshold 1 ms; frames 3804, 3931
+  #5 INFO    +36.489 s .. +36.489 s (0 ns)  2026-12-02T12:03:01.670251869Z
+      E17 INFO    delta_rev            slave 42bbff.fffe.a164d8-1 d24 +36.489 s .. +36.489 s: 1 anomaly, worst +2.641 ms at frame 4103, baseline -1.406 µs MAD 5.444 µs threshold 1 ms; frames 4103
+
+Messages ----------------------------------------------------------------------
+  Announce 958, Sync 1914, Follow_Up 1914, Delay_Req 953, Delay_Resp 953
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  slave       42bbff.fffe.a164d8-1  42:bb:ff:a1:64:d8  -> master ca7f9a.fffe.009eba-1
+              Delay_Req                 953   15.9/s  logMinDelayReqInterval -4 (from Delay_Resp)  953 answered
+                L2, to 01:1b:19:00:00:00, seq 30..982, frames 3..6686
+  master      ca7f9a.fffe.009eba-1  ca:7f:9a:00:9e:ba
+              GM ca7f9a.fffe.009eba, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+                L2, to 01:1b:19:00:00:00, seq 19..497, frames 9..6685
+              Sync                      957   15.9/s  log -4  two-step
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 1..6689
+              Follow_Up                 957   15.9/s  log -4
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 2..6690
+              Delay_Resp                953   15.9/s  log -4  to 1 slave
+                L2, to 01:1b:19:00:00:00, seq 30..982, frames 4..6687
+
+Domain 25: 1 master -----------------------------------------------------------
+  master      9e8271.fffe.94656f-1  9e:82:71:94:65:6f
+              GM 9e8271.fffe.94656f, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+                L2, to 01:1b:19:00:00:00, seq 19..497, frames 12..6688
+              Sync                      957   16.0/s  log -4  two-step
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 5..6691
+              Follow_Up                 957   16.0/s  log -4
+                L2, to 01:1b:19:00:00:00, seq 36..992, frames 6..6692
+
+Checks ------------------------------------------------------------------------
+Domain 24  slave 42bbff.fffe.a164d8-1 -> master ca7f9a.fffe.009eba-1
+  addressing   PASS  42:bb:ff:a1:64:d8 -> 01:1b:19:00:00:00
+  sequence     PASS  Delay_Req 953: continuous
+  delay_e2e    PASS  Delay_Req 953 (log -4 granted), 953/953 answered, response p50 95.79 µs p99 4.187 ms, longest pause 125 ms
+  capture_relation PASS  delta_rev slave: MAD 5.444 µs, p99 79.46 µs
+Domain 24  master ca7f9a.fffe.009eba-1
+  announce     PASS  GM ca7f9a.fffe.009eba, clockClass 6 (locked to primary reference), 479 Announce
+  addressing   PASS  ca:7f:9a:00:9e:ba -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 957, Follow_Up 957, Announce 479: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±6.828 ms, PTP ±591.8 µs p99; Announce 125 ms: capture ±1.812 ms p99
+  two_step     PASS  two-step, 957/957 Follow_Up, delay p50 41.98 µs p99 132.1 µs
+  delay_e2e    PASS  Delay_Resp 953 to 1 port
+  capture_relation PASS  delta_fwd Sync: MAD 3.329 µs, p99 103.1 µs, drift +0.021 ppm
+  correction   PASS  Sync/Follow_Up/Delay_Resp: always 0
+Domain 25  master 9e8271.fffe.94656f-1
+  announce     PASS  GM 9e8271.fffe.94656f, clockClass 6 (locked to primary reference), 479 Announce
+  addressing   PASS  9e:82:71:94:65:6f -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 957, Follow_Up 957, Announce 479: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±6.45 ms, PTP ±551.4 µs p99; Announce 125 ms: capture ±7.569 ms p99
+  two_step     PASS  two-step, 957/957 Follow_Up, delay p50 44.36 µs p99 132.8 µs
+  capture_relation PASS  delta_fwd Sync: MAD 2.186 µs, p99 863 µs, drift -0.001 ppm
+  correction   PASS  Sync/Follow_Up: always 0
+
+Findings ----------------------------------------------------------------------
+  INFO    RELATION_CAPTURE_CLOCK  Sync from ca7f9a.fffe.009eba-1 d24: capture clock on the PTP timescale, drift +0.021 ppm against the PTP time (median capture - t1 19.43 µs)
+          at +0.000 s .. +59.946 s (2026-12-02T12:02:25.181500328Z), frames 1
+          stream ca7f9a.fffe.009eba-1 Sync d24 L2
+  INFO    RELATION_CAPTURE_CLOCK  Sync from 9e8271.fffe.94656f-1 d25: capture clock on the PTP timescale, drift -0.001 ppm against the PTP time (median capture - t1 12.72 µs)
+          at +0.029 s .. +59.963 s (2026-12-02T12:02:25.210623628Z), frames 5
+          stream 9e8271.fffe.94656f-1 Sync d25 L2
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

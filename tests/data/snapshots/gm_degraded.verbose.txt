@@ -1,0 +1,102 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   gm_degraded.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+          if 0: Ethernet, 1 ns, snaplen 262144
+Period    2026-12-02T12:05:36.734441889Z -> 2026-12-02T12:06:46.671094767Z (69.937 s)
+Frames    5019 total, 5019 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domain 24): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 37.25 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  1. source           strong    time source (grandmaster or master clock)
+     incident #1; if captured on slave, mirror or master
+       ANNOUNCE_CLOCK_CLASS_HOLDOVER Announce from 3ad801.fffe.8e8a92-1 d24: 1 anomaly (E1, frame 1454)
+       ANNOUNCE_CLOCK_CLASS_DEGRADED Announce from 3ad801.fffe.8e8a92-1 d24: 1 anomaly (E2, frame 2540)
+       ANNOUNCE_TRACEABILITY_LOST Announce from 3ad801.fffe.8e8a92-1 d24: 1 anomaly (E3, frame 2540)
+  2. master_overload  weak      master or boundary clock overloaded
+     incident #1; if captured on slave, mirror or master
+       dresp_turnaround slave da8ea8.fffe.90f291-1 d24: 1 anomaly (E5, frame 3285)
+  3. path_forward     weak      network path master -> slave
+     incident #1; if captured on slave or mirror
+       delta_fwd Sync from 3ad801.fffe.8e8a92-1 d24: 1 anomaly (E4, frame 2848)
+  4. path_reverse     weak      network path slave -> master
+     incident #1; if captured on slave or mirror
+       dresp_turnaround slave da8ea8.fffe.90f291-1 d24: 1 anomaly (E5, frame 3285)
+  5. slave_host       weak      slave host (CPU, interrupts, network stack)
+     incident #1; if captured on slave
+       delta_fwd Sync from 3ad801.fffe.8e8a92-1 d24: 1 anomaly (E4, frame 2848)
+
+Incidents ---------------------------------------------------------------------
+  #1 WARNING +20.212 s .. +50.252 s (30.039 s)  2026-12-02T12:05:56.946871334Z
+      hypotheses: source (strong @slave/mirror/master), master_overload (weak @slave/mirror/master), path_forward (weak @slave/mirror), path_reverse (weak @slave/mirror), slave_host (weak @slave)
+      signals: source_state 3, forward/single 1 (minor), response 1 (side effect of source_state)
+      E1 WARNING ANNOUNCE_CLOCK_CLASS_HOLDOVER Announce from 3ad801.fffe.8e8a92-1 d24 +20.212 s .. +35.234 s: held 15.021 s; frames 1454
+      E2 WARNING ANNOUNCE_CLOCK_CLASS_DEGRADED Announce from 3ad801.fffe.8e8a92-1 d24 +35.234 s .. +50.252 s: held 15.018 s; frames 2540
+      E3 WARNING ANNOUNCE_TRACEABILITY_LOST Announce from 3ad801.fffe.8e8a92-1 d24 +35.234 s .. +50.252 s: held 15.018 s; frames 2540
+      E4 INFO    delta_fwd            Sync from 3ad801.fffe.8e8a92-1 d24 +39.732 s .. +39.732 s: 1 anomaly, worst +2.169 ms at frame 2848, baseline -121 ns MAD 2.361 µs threshold 1 ms; frames 2848
+      E5 INFO    dresp_turnaround     slave da8ea8.fffe.90f291-1 d24 +45.862 s .. +45.862 s: 1 anomaly, worst +3.892 ms at frame 3285, baseline +186.9 µs MAD 33.48 µs threshold 3 ms; frames 3285
+
+Messages ----------------------------------------------------------------------
+  Announce 559, Sync 1117, Follow_Up 1117, Delay_Req 1113, Delay_Resp 1113
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  master      3ad801.fffe.8e8a92-1  3a:d8:01:8e:8a:92
+              GM 3ad801.fffe.8e8a92, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128 (4 different Announce contents)
+                frame 3: GM 3ad801.fffe.8e8a92, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+                frame 1454: GM 3ad801.fffe.8e8a92, clockClass 7 (holdover in specification), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+                frame 2540: GM 3ad801.fffe.8e8a92, clockClass 140 (holdover out of specification, category 1), accuracy unknown, timeSource GNSS, steps 0, priority 128/128
+                frame 3596: GM 3ad801.fffe.8e8a92, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  559    8.0/s  log -3
+                L2, to 01:1b:19:00:00:00, seq 19..577, frames 3..5017
+              Sync                     1117   16.0/s  log -4  two-step
+                L2, to 01:1b:19:00:00:00, seq 36..1152, frames 1..5018
+              Follow_Up                1117   16.0/s  log -4
+                L2, to 01:1b:19:00:00:00, seq 36..1152, frames 2..5019
+              Delay_Resp               1113   15.9/s  log -4  to 1 slave
+                L2, to 01:1b:19:00:00:00, seq 37..1149, frames 7..5014
+  slave       da8ea8.fffe.90f291-1  da:8e:a8:90:f2:91  -> master 3ad801.fffe.8e8a92-1
+              Delay_Req                1113   15.9/s  logMinDelayReqInterval -4 (from Delay_Resp)  1113 answered
+                L2, to 01:1b:19:00:00:00, seq 37..1149, frames 6..5013
+
+Checks ------------------------------------------------------------------------
+Domain 24  master 3ad801.fffe.8e8a92-1
+  announce     FAIL  GM 3ad801.fffe.8e8a92, clockClass 6 -> 7 -> 140 -> 6, traceability lost 1x, 559 Announce
+  addressing   PASS  3a:d8:01:8e:8a:92 -> 01:1b:19:00:00:00
+  sequence     PASS  Sync 1117, Follow_Up 1117, Announce 559: continuous
+  intervals    PASS  Sync 62.5 ms: capture ±774.1 µs, PTP ±578.5 µs p99; Announce 125 ms: capture ±959.7 µs p99
+  two_step     PASS  two-step, 1117/1117 Follow_Up, delay p50 29.93 µs p99 67.36 µs
+  delay_e2e    PASS  Delay_Resp 1113 to 1 port
+  capture_relation PASS  delta_fwd Sync: MAD 2.361 µs, p99 25.24 µs, drift -0.027 ppm
+  correction   PASS  Sync/Follow_Up/Delay_Resp: always 0
+Domain 24  slave da8ea8.fffe.90f291-1 -> master 3ad801.fffe.8e8a92-1
+  addressing   PASS  da:8e:a8:90:f2:91 -> 01:1b:19:00:00:00
+  sequence     PASS  Delay_Req 1113: continuous
+  delay_e2e    PASS  Delay_Req 1113 (log -4 granted), 1113/1113 answered, response p50 186.9 µs p99 472.2 µs, longest pause 125.3 ms
+  capture_relation PASS  delta_rev slave: MAD 3.169 µs, p99 37.15 µs
+
+Findings ----------------------------------------------------------------------
+  ERROR   ANNOUNCE_CLOCK_CLASS_DEGRADED  port 3ad801.fffe.8e8a92-1: clockClass 7 -> 140 (holdover out of specification, category 1)
+          at +35.234 s (2026-12-02T12:06:11.968096034Z), frames 2540
+          stream 3ad801.fffe.8e8a92-1 Announce d24 L2
+  WARNING ANNOUNCE_CLOCK_CLASS_HOLDOVER  port 3ad801.fffe.8e8a92-1: clockClass 6 -> 7 (holdover in specification)
+          at +20.212 s (2026-12-02T12:05:56.946871334Z), frames 1454
+          stream 3ad801.fffe.8e8a92-1 Announce d24 L2
+  WARNING ANNOUNCE_TRACEABILITY_LOST  port 3ad801.fffe.8e8a92-1: timeTraceable and frequencyTraceable cleared
+          at +35.234 s (2026-12-02T12:06:11.968096034Z), frames 2540
+          stream 3ad801.fffe.8e8a92-1 Announce d24 L2
+  INFO    ANNOUNCE_CLOCK_QUALITY_CHANGED  port 3ad801.fffe.8e8a92-1: clockAccuracy 0x21 -> 0xFE, offsetScaledLogVariance 0x4E5D -> 0xFFFF (frame 2540); clockAccuracy 0xFE -> 0x21, offsetScaledLogVariance 0xFFFF -> 0x4E5D (frame 3596)
+          at +35.234 s .. +50.252 s (2026-12-02T12:06:11.968096034Z), frames 2540, 3596
+          stream 3ad801.fffe.8e8a92-1 Announce d24 L2
+  INFO    ANNOUNCE_CLOCK_CLASS_RECOVERED  port 3ad801.fffe.8e8a92-1: clockClass 140 -> 6 (locked to primary reference)
+          at +50.252 s (2026-12-02T12:06:26.986127537Z), frames 3596
+          stream 3ad801.fffe.8e8a92-1 Announce d24 L2
+  INFO    ANNOUNCE_TRACEABILITY_RESTORED  port 3ad801.fffe.8e8a92-1: timeTraceable and frequencyTraceable set
+          at +50.252 s (2026-12-02T12:06:26.986127537Z), frames 3596
+          stream 3ad801.fffe.8e8a92-1 Announce d24 L2
+  INFO    RELATION_CAPTURE_CLOCK  Sync from 3ad801.fffe.8e8a92-1 d24: capture clock on the PTP timescale, drift -0.027 ppm against the PTP time (median capture - t1 12.87 µs)
+          at +0.000 s .. +69.937 s (2026-12-02T12:05:36.734441889Z), frames 1
+          stream 3ad801.fffe.8e8a92-1 Sync d24 L2
+
+===============================================================================
+Result    PROBLEMS - 1 error at or above 'error' (exit 1)

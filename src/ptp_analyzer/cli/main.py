@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
 from ptp_analyzer import __version__
-from ptp_analyzer.analysis.pipeline import AnalysisOptions, run_analysis
+from ptp_analyzer.analysis.pipeline import AnalysisOptions, AnalysisRun, run_analysis
 from ptp_analyzer.analysis.registry import ANALYZERS, select_analyzers
 from ptp_analyzer.capture.decap import PTP_UDP_PORTS
 from ptp_analyzer.capture.records import DEFAULT_MAX_BLOCK_SIZE, CaptureError
@@ -19,7 +21,11 @@ from ptp_analyzer.episodes import find_episodes
 from ptp_analyzer.model.findings import Severity
 from ptp_analyzer.profiles.builtin import BUILTIN_PROFILES, Profile, profile_by_name, profile_names
 from ptp_analyzer.profiles.loader import ProfileFileError, load_profile_file
+from ptp_analyzer.report.document import JsonReport
 from ptp_analyzer.report.layout import Verbosity
+from ptp_analyzer.report.outcome import Outcome
+from ptp_analyzer.report.output import DEFAULT_BASE, OutputError, ReportFiles, check_writable, safe_name, save
+from ptp_analyzer.report.settings import Format, InputFile, ReportSettings, file_sha256, fingerprint
 from ptp_analyzer.report.text import TextReport
 
 PROG = "ptp-analyzer"
@@ -57,6 +63,14 @@ def _block_size(text: str) -> int:
     return value
 
 
+def _formats(text: str) -> tuple[str, ...]:
+    names = {part.strip().lower() for part in text.split(",") if part.strip()}
+    unknown = sorted(names - set(Format.ALL))
+    if not names or unknown:
+        raise argparse.ArgumentTypeError(f"invalid format list {text!r} (choose from {', '.join(Format.ALL)})")
+    return tuple(name for name in Format.ALL if name in names)
+
+
 def _profile(text: str) -> Profile:
     try:
         return profile_by_name(text.strip().lower())
@@ -75,13 +89,18 @@ def _epilog() -> str:
         "  1  findings at or above --fail-on\n"
         "  2  usage error or unreadable input\n"
         "  3  internal error\n\n"
+        "report files:\n"
+        f"  every run writes {DEFAULT_BASE}/<capture>/<YYYYMMDD-HHMMSS>/report.txt and report.json\n"
+        "  (base directory: --output); report.txt is always complete (verbose), whatever -q/-v says;\n"
+        "  a repeated run with the same capture, options and version rewrites its own directory\n\n"
         "examples:\n"
         f"  {PROG} capture.pcapng\n"
         f"  {PROG} capture.pcap --only inventory -v\n"
         f"  {PROG} capture.pcap --profile g8275.1 --skip addressing\n"
         f"  {PROG} capture.pcap --profile-file operator.toml\n"
         f"  {PROG} slave.pcap --capture-point slave\n"
-        f"  {PROG} mirror.pcap --udp-ports 319,320,3319 --fail-on warning"
+        f"  {PROG} mirror.pcap --udp-ports 319,320,3319 --fail-on warning\n"
+        f"  {PROG} capture.pcap --format json --output /tmp/reports"
     )
 
 
@@ -134,6 +153,21 @@ def build_parser() -> argparse.ArgumentParser:
         "-v", "--verbose", action="store_true", help="add per-stream details, interfaces and all evidence frames"
     )
 
+    output.add_argument(
+        "--format",
+        metavar="FORMATS",
+        type=_formats,
+        default=Format.ALL,
+        help="report files to write: text, json or text,json (default: text,json)",
+    )
+    output.add_argument(
+        "--output",
+        metavar="DIR",
+        type=Path,
+        default=DEFAULT_BASE,
+        help=f"base directory for report files (default: ./{DEFAULT_BASE})",
+    )
+
     capture = parser.add_argument_group("input")
     capture.add_argument(
         "--udp-ports",
@@ -157,6 +191,112 @@ def _write(stream: TextIO, text: str) -> None:
     stream.flush()
 
 
+class _UsageError(Exception):
+    """Invalid usage or unreadable input: reported on stderr with exit code 2."""
+
+
+@dataclass(frozen=True, slots=True)
+class _ForcedProfile:
+    profile: Profile | None
+    file_sha256: str | None
+
+
+def _forced_profile(arguments: argparse.Namespace) -> _ForcedProfile:
+    if arguments.profile_file is None:
+        return _ForcedProfile(arguments.profile, None)
+    try:
+        return _ForcedProfile(load_profile_file(arguments.profile_file), file_sha256(arguments.profile_file))
+    except (ProfileFileError, OSError) as error:
+        raise _UsageError(str(error)) from error
+
+
+def _settings(arguments: argparse.Namespace, profile: _ForcedProfile) -> ReportSettings:
+    return ReportSettings(
+        only=tuple(arguments.only),
+        skip=tuple(arguments.skip),
+        profile=None if arguments.profile is None else arguments.profile.name,
+        profile_file=None if arguments.profile_file is None else str(arguments.profile_file),
+        profile_file_sha256=profile.file_sha256,
+        capture_point=arguments.capture_point,
+        fail_on=arguments.fail_on,
+        udp_ports=tuple(sorted(arguments.udp_ports)),
+        max_block_size=arguments.max_block_size,
+        formats=arguments.format,
+    )
+
+
+def _analyse(arguments: argparse.Namespace, profile: Profile | None) -> tuple[AnalysisRun, InputFile]:
+    options = AnalysisOptions(
+        udp_ports=arguments.udp_ports,
+        max_block_size=arguments.max_block_size,
+        only=tuple(arguments.only),
+        skip=tuple(arguments.skip),
+        profile=profile,
+    )
+    try:
+        return run_analysis(arguments.file, options), InputFile.stat(arguments.file)
+    except CaptureError as error:
+        raise _UsageError(str(error)) from error
+    except OSError as error:
+        raise _UsageError(f"cannot read {arguments.file}: {error.strerror or error}") from error
+
+
+def _verbosity(arguments: argparse.Namespace) -> Verbosity:
+    if arguments.quiet:
+        return Verbosity.QUIET
+    return Verbosity.VERBOSE if arguments.verbose else Verbosity.NORMAL
+
+
+def _execute(arguments: argparse.Namespace, stdout: TextIO, stderr: TextIO) -> ExitCode:
+    """Analyse, print the console report, then write the report files. Raises :class:`_UsageError`."""
+    profile = _forced_profile(arguments)
+    base: Path = arguments.output
+    try:
+        check_writable(base / safe_name(arguments.file.name))
+    except OutputError as error:
+        raise _UsageError(str(error)) from error
+    started = time.time()
+    result, source = _analyse(arguments, profile.profile)
+    fail_on = Severity.parse(arguments.fail_on)
+    episodes = find_episodes(result)
+    diagnosis = diagnose(result, episodes, CapturePoint(arguments.capture_point))
+    outcome = Outcome.evaluate(result, episodes, fail_on)
+
+    def text(verbosity: Verbosity) -> str:
+        report = TextReport(
+            result,
+            display_path=str(arguments.file),
+            verbosity=verbosity,
+            fail_on=fail_on,
+            episodes=episodes,
+            diagnosis=diagnosis,
+        )
+        return report.render()
+
+    _write(stdout, text(_verbosity(arguments)))
+    settings = _settings(arguments, profile)
+    key = fingerprint(source, settings)
+    document = None
+    if Format.JSON in settings.formats:
+        document = JsonReport(
+            result,
+            source=source,
+            settings=settings,
+            fingerprint=key,
+            generated_ns=time.time_ns(),
+            episodes=episodes,
+            diagnosis=diagnosis,
+            outcome=outcome,
+        ).document()
+    files = ReportFiles(text(Verbosity.VERBOSE) if Format.TEXT in settings.formats else None, document)
+    try:
+        run_dir = save(base, source.name, key, files, started)
+    except OutputError as error:
+        raise _UsageError(str(error)) from error
+    _write(stderr, f"Report saved to {run_dir}\n")
+    return ExitCode.PROBLEMS if outcome.failed else ExitCode.OK
+
+
 def run(argv: Sequence[str], stdout: TextIO, stderr: TextIO) -> int:
     parser = build_parser()
     if not argv:
@@ -172,37 +312,11 @@ def run(argv: Sequence[str], stdout: TextIO, stderr: TextIO) -> int:
         parser.print_usage(stderr)
         _write(stderr, f"{PROG}: error: {error}\n")
         return int(ExitCode.USAGE)
-    forced: Profile | None = arguments.profile
-    if arguments.profile_file is not None:
-        try:
-            forced = load_profile_file(arguments.profile_file)
-        except ProfileFileError as error:
-            _write(stderr, f"{PROG}: error: {error}\n")
-            return int(ExitCode.USAGE)
-    options = AnalysisOptions(
-        udp_ports=arguments.udp_ports,
-        max_block_size=arguments.max_block_size,
-        only=tuple(arguments.only),
-        skip=tuple(arguments.skip),
-        profile=forced,
-    )
     try:
-        result = run_analysis(arguments.file, options)
-    except CaptureError as error:
+        return int(_execute(arguments, stdout, stderr))
+    except _UsageError as error:
         _write(stderr, f"{PROG}: error: {error}\n")
         return int(ExitCode.USAGE)
-    verbosity = Verbosity.QUIET if arguments.quiet else Verbosity.VERBOSE if arguments.verbose else Verbosity.NORMAL
-    episodes = find_episodes(result)
-    report = TextReport(
-        result,
-        display_path=str(arguments.file),
-        verbosity=verbosity,
-        fail_on=Severity.parse(arguments.fail_on),
-        episodes=episodes,
-        diagnosis=diagnose(result, episodes, CapturePoint(arguments.capture_point)),
-    )
-    _write(stdout, report.render())
-    return int(ExitCode.PROBLEMS if report.failed else ExitCode.OK)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -1,0 +1,1650 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/marlander111/ptp-analyzer/schema/report-1.0.0.json",
+  "title": "PTP Analyzer report",
+  "description": "JSON report written by ptp-analyzer (report.json). Times: *_ns integer nanoseconds since the Unix epoch (capture clock), *_utc ISO 8601 UTC with nine fractional digits.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "ptp-analyzer"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "generated_utc": {
+      "$ref": "#/$defs/utc"
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ns": {
+          "type": "integer"
+        },
+        "format": {
+          "enum": [
+            "pcap",
+            "pcapng"
+          ]
+        },
+        "byte_order": {
+          "enum": [
+            "little",
+            "big",
+            "mixed"
+          ]
+        },
+        "sections": {
+          "type": "integer"
+        },
+        "packets": {
+          "type": "integer"
+        },
+        "interfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "section": {
+                "type": "integer"
+              },
+              "linktype": {
+                "type": "integer"
+              },
+              "linktype_name": {
+                "type": "string"
+              },
+              "snaplen": {
+                "type": "integer"
+              },
+              "resolution_ns": {
+                "type": "number"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "statistics": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "time_ns": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "time_utc": {
+                        "$ref": "#/$defs/utc_or_null"
+                      },
+                      "received": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "if_drop": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "os_drop": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "time_ns",
+                      "time_utc",
+                      "received",
+                      "if_drop",
+                      "os_drop"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "section",
+              "linktype",
+              "linktype_name",
+              "snaplen",
+              "resolution_ns",
+              "name",
+              "statistics"
+            ]
+          }
+        },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "truncated",
+                    "corrupt"
+                  ]
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "last_frame_no": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "offset",
+                "reason",
+                "last_frame_no"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "size",
+        "mtime_ns",
+        "format",
+        "byte_order",
+        "sections",
+        "packets",
+        "interfaces",
+        "damage"
+      ]
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "only": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skip": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "profile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile_file_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "capture_point": {
+          "enum": [
+            "slave",
+            "mirror",
+            "master",
+            "unknown"
+          ]
+        },
+        "fail_on": {
+          "enum": [
+            "warning",
+            "error"
+          ]
+        },
+        "udp_ports": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "max_block_size": {
+          "type": "integer"
+        },
+        "formats": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "text",
+              "json"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "only",
+        "skip",
+        "profile",
+        "profile_file",
+        "profile_file_sha256",
+        "capture_point",
+        "fail_on",
+        "udp_ports",
+        "max_block_size",
+        "formats"
+      ]
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "first_ns": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "first_utc": {
+          "$ref": "#/$defs/utc_or_null"
+        },
+        "last_ns": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_utc": {
+          "$ref": "#/$defs/utc_or_null"
+        },
+        "duration_ns": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "frames": {
+          "type": "integer"
+        },
+        "ptp_messages": {
+          "type": "integer"
+        },
+        "not_analysed": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "frames": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "reason",
+              "count",
+              "frames"
+            ]
+          }
+        },
+        "decode_errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "frames": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "reason",
+              "count",
+              "frames"
+            ]
+          }
+        },
+        "tlv_errors": {
+          "$ref": "#/$defs/frame_sample"
+        },
+        "reserved_message_types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "message_type": {
+                "type": "integer"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "frames": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "message_type",
+              "count",
+              "frames"
+            ]
+          }
+        },
+        "non_monotonic": {
+          "$ref": "#/$defs/frame_sample"
+        },
+        "quality": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "first_ns",
+        "first_utc",
+        "last_ns",
+        "last_utc",
+        "duration_ns",
+        "frames",
+        "ptp_messages",
+        "not_analysed",
+        "skipped",
+        "decode_errors",
+        "tlv_errors",
+        "reserved_message_types",
+        "non_monotonic",
+        "quality"
+      ]
+    },
+    "message_counts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "message_type": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_type",
+          "name",
+          "count"
+        ]
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "integer"
+          },
+          "major_sdo_id": {
+            "type": "integer"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "forced": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "domain",
+          "major_sdo_id",
+          "profile",
+          "title",
+          "forced",
+          "reasons",
+          "caveats"
+        ]
+      }
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "domain": {
+                "type": "integer"
+              },
+              "major_sdo_id": {
+                "type": "integer"
+              },
+              "port": {
+                "type": "string"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "master",
+                    "slave",
+                    "peer",
+                    "other"
+                  ]
+                }
+              },
+              "master": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "link": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "responses_received": {
+                "type": "integer"
+              },
+              "log_min_delay_req": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "served": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "port": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "port",
+                    "count"
+                  ]
+                }
+              },
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "streams": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "domain",
+              "major_sdo_id",
+              "port",
+              "roles",
+              "master",
+              "link",
+              "responses_received",
+              "log_min_delay_req",
+              "served",
+              "addresses",
+              "streams"
+            ]
+          }
+        },
+        "peers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "domain": {
+                "type": "integer"
+              },
+              "major_sdo_id": {
+                "type": "integer"
+              },
+              "requester": {
+                "type": "string"
+              },
+              "responder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requests": {
+                "type": "integer"
+              },
+              "responses": {
+                "type": "integer"
+              },
+              "follow_ups": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "domain",
+              "major_sdo_id",
+              "requester",
+              "responder",
+              "requests",
+              "responses",
+              "follow_ups"
+            ]
+          }
+        }
+      },
+      "required": [
+        "domains",
+        "ports",
+        "peers"
+      ]
+    },
+    "streams": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "integer"
+          },
+          "major_sdo_id": {
+            "type": "integer"
+          },
+          "transport": {
+            "enum": [
+              "L2",
+              "UDPv4",
+              "UDPv6"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "message_type": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "first_ns": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "first_utc": {
+            "$ref": "#/$defs/utc_or_null"
+          },
+          "last_ns": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_utc": {
+            "$ref": "#/$defs/utc_or_null"
+          },
+          "rate_per_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "log_interval": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "two_step_share": {
+            "type": "number"
+          },
+          "src_macs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dst_macs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "src_ips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dst_ips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "vlan_stacks": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          },
+          "invalid_timestamp_frames": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "tlv_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "type",
+                "count"
+              ]
+            }
+          },
+          "announce_changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "type": "integer"
+                },
+                "time_ns": {
+                  "type": "integer"
+                },
+                "time_utc": {
+                  "$ref": "#/$defs/utc"
+                },
+                "grandmaster_identity": {
+                  "type": "string"
+                },
+                "priority1": {
+                  "type": "integer"
+                },
+                "priority2": {
+                  "type": "integer"
+                },
+                "clock_class": {
+                  "type": "integer"
+                },
+                "clock_class_text": {
+                  "type": "string"
+                },
+                "clock_accuracy": {
+                  "type": "integer"
+                },
+                "clock_accuracy_text": {
+                  "type": "string"
+                },
+                "offset_scaled_log_variance": {
+                  "type": "integer"
+                },
+                "steps_removed": {
+                  "type": "integer"
+                },
+                "time_source": {
+                  "type": "integer"
+                },
+                "time_source_text": {
+                  "type": "string"
+                },
+                "current_utc_offset": {
+                  "type": "integer"
+                },
+                "flags": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "frame",
+                "time_ns",
+                "time_utc",
+                "grandmaster_identity",
+                "priority1",
+                "priority2",
+                "clock_class",
+                "clock_class_text",
+                "clock_accuracy",
+                "clock_accuracy_text",
+                "offset_scaled_log_variance",
+                "steps_removed",
+                "time_source",
+                "time_source_text",
+                "current_utc_offset",
+                "flags"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "domain",
+          "major_sdo_id",
+          "transport",
+          "source",
+          "message_type",
+          "message",
+          "destination",
+          "count",
+          "first_ns",
+          "first_utc",
+          "last_ns",
+          "last_utc",
+          "rate_per_s",
+          "log_interval",
+          "two_step_share",
+          "src_macs",
+          "dst_macs",
+          "src_ips",
+          "dst_ips",
+          "vlan_stacks",
+          "invalid_timestamp_frames",
+          "tlv_types",
+          "announce_changes"
+        ]
+      }
+    },
+    "analyzers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "summary"
+        ]
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "integer"
+          },
+          "major_sdo_id": {
+            "type": "integer"
+          },
+          "port": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "WARN",
+              "FAIL",
+              "N/A"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "not_applicable": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "required": [
+          "check",
+          "domain",
+          "major_sdo_id",
+          "port",
+          "status",
+          "summary",
+          "not_applicable",
+          "findings"
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "severity": {
+            "$ref": "#/$defs/severity"
+          },
+          "analyzer": {
+            "type": "string"
+          },
+          "stream_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "frames_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "start_ns": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "start_utc": {
+            "$ref": "#/$defs/utc_or_null"
+          },
+          "end_ns": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "end_utc": {
+            "$ref": "#/$defs/utc_or_null"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "severity",
+          "analyzer",
+          "stream_id",
+          "frames",
+          "frames_total",
+          "start_ns",
+          "start_utc",
+          "end_ns",
+          "end_utc",
+          "message",
+          "data"
+        ]
+      }
+    },
+    "episodes": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "series_evaluated": {
+              "type": "integer"
+            },
+            "event_streams": {
+              "type": "integer"
+            },
+            "episodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "source": {
+                    "enum": [
+                      "series",
+                      "events"
+                    ]
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "$ref": "#/$defs/subject"
+                  },
+                  "severity": {
+                    "$ref": "#/$defs/severity"
+                  },
+                  "start_ns": {
+                    "type": "integer"
+                  },
+                  "start_utc": {
+                    "$ref": "#/$defs/utc"
+                  },
+                  "end_ns": {
+                    "type": "integer"
+                  },
+                  "end_utc": {
+                    "$ref": "#/$defs/utc"
+                  },
+                  "duration_ns": {
+                    "type": "integer"
+                  },
+                  "anomalies": {
+                    "type": "integer"
+                  },
+                  "worst_ns": {
+                    "type": "integer"
+                  },
+                  "worst_frame": {
+                    "type": "integer"
+                  },
+                  "worst_time_ns": {
+                    "type": "integer"
+                  },
+                  "worst_time_utc": {
+                    "$ref": "#/$defs/utc"
+                  },
+                  "frames": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "frames_total": {
+                    "type": "integer"
+                  },
+                  "codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "open_start": {
+                    "type": "boolean"
+                  },
+                  "open_end": {
+                    "type": "boolean"
+                  },
+                  "lasting": {
+                    "type": "boolean"
+                  },
+                  "baseline": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "median_ns": {
+                            "type": "integer"
+                          },
+                          "mad_ns": {
+                            "type": "integer"
+                          },
+                          "threshold_ns": {
+                            "type": "integer"
+                          },
+                          "samples": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "median_ns",
+                          "mad_ns",
+                          "threshold_ns",
+                          "samples"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "source",
+                  "metric",
+                  "subject",
+                  "severity",
+                  "start_ns",
+                  "start_utc",
+                  "end_ns",
+                  "end_utc",
+                  "duration_ns",
+                  "anomalies",
+                  "worst_ns",
+                  "worst_frame",
+                  "worst_time_ns",
+                  "worst_time_utc",
+                  "frames",
+                  "frames_total",
+                  "codes",
+                  "open_start",
+                  "open_end",
+                  "lasting",
+                  "baseline"
+                ]
+              }
+            },
+            "incidents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "severity": {
+                    "$ref": "#/$defs/severity"
+                  },
+                  "start_ns": {
+                    "type": "integer"
+                  },
+                  "start_utc": {
+                    "$ref": "#/$defs/utc"
+                  },
+                  "end_ns": {
+                    "type": "integer"
+                  },
+                  "end_utc": {
+                    "$ref": "#/$defs/utc"
+                  },
+                  "duration_ns": {
+                    "type": "integer"
+                  },
+                  "subjects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "episodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "severity",
+                  "start_ns",
+                  "start_utc",
+                  "end_ns",
+                  "end_utc",
+                  "duration_ns",
+                  "subjects",
+                  "metrics",
+                  "episodes"
+                ]
+              }
+            },
+            "skipped_series": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "metric": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "$ref": "#/$defs/subject"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "metric",
+                  "subject",
+                  "reason"
+                ]
+              }
+            }
+          },
+          "required": [
+            "series_evaluated",
+            "event_streams",
+            "episodes",
+            "incidents",
+            "skipped_series"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "diagnosis": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "capture_point": {
+              "enum": [
+                "slave",
+                "mirror",
+                "master",
+                "unknown"
+              ]
+            },
+            "summary": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/hypothesis"
+              }
+            },
+            "incidents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "incident": {
+                    "type": "integer"
+                  },
+                  "signals": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "signal": {
+                          "type": "string"
+                        },
+                        "variant": {
+                          "enum": [
+                            "isolated",
+                            "single",
+                            "multi",
+                            null
+                          ]
+                        },
+                        "volume": {
+                          "type": "integer"
+                        },
+                        "minor": {
+                          "type": "boolean"
+                        },
+                        "explained_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/evidence"
+                          }
+                        }
+                      },
+                      "required": [
+                        "signal",
+                        "variant",
+                        "volume",
+                        "minor",
+                        "explained_by",
+                        "evidence"
+                      ]
+                    }
+                  },
+                  "hypotheses": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/hypothesis"
+                    }
+                  }
+                },
+                "required": [
+                  "incident",
+                  "signals",
+                  "hypotheses"
+                ]
+              }
+            }
+          },
+          "required": [
+            "capture_point",
+            "summary",
+            "incidents"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "highest_severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error",
+            null
+          ]
+        },
+        "fail_on": {
+          "enum": [
+            "warning",
+            "error"
+          ]
+        },
+        "problem_findings": {
+          "type": "integer"
+        },
+        "problem_incidents": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "boolean"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            1
+          ]
+        }
+      },
+      "required": [
+        "highest_severity",
+        "fail_on",
+        "problem_findings",
+        "problem_incidents",
+        "failed",
+        "exit_code"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool",
+    "generated_utc",
+    "fingerprint",
+    "input",
+    "options",
+    "capture",
+    "message_counts",
+    "profiles",
+    "topology",
+    "streams",
+    "analyzers",
+    "checks",
+    "findings",
+    "episodes",
+    "diagnosis",
+    "result"
+  ],
+  "$defs": {
+    "utc": {
+      "type": "string",
+      "pattern": "^-?\\d{4,}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{9}Z$"
+    },
+    "utc_or_null": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/utc"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "frame_sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "required": [
+        "count",
+        "frames"
+      ]
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "stream_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "domain": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "port": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "stream_id",
+        "domain",
+        "port"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "anomalies": {
+          "type": "integer"
+        },
+        "episode": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "signal",
+        "name",
+        "subject",
+        "anomalies",
+        "episode",
+        "frame"
+      ]
+    },
+    "hypothesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hypothesis": {
+          "enum": [
+            "source",
+            "path_forward",
+            "path_reverse",
+            "master_overload",
+            "slave_ptp_app",
+            "slave_host",
+            "capture_artifact"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "strength": {
+          "enum": [
+            "strong",
+            "moderate",
+            "weak"
+          ]
+        },
+        "capture_points": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "slave",
+              "mirror",
+              "master",
+              "unknown"
+            ]
+          }
+        },
+        "volume": {
+          "type": "integer"
+        },
+        "incidents": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      },
+      "required": [
+        "hypothesis",
+        "description",
+        "strength",
+        "capture_points",
+        "volume",
+        "incidents",
+        "evidence"
+      ]
+    }
+  }
+}

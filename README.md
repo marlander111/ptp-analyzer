@@ -131,7 +131,8 @@ v2 keeps the v1 checks, makes them correct, and adds what diagnosis in multi-nod
 | P3 | Protocol checks (Announce, addressing, sequence, intervals, exchanges), profiles | done |
 | P4a | Capture-time analysis (A9–A11), episodes and incidents | done |
 | P4b | Fault-location hypotheses, `--capture-point` | done |
-| P5 | Text and JSON reports, full command line | next |
+| P5a | Report files: text log and versioned JSON, `--format`, `--output` | done |
+| P5b | Full command line: `-vv`, `--domain`, v1 options | next |
 | P6 | Release 2.0.0, removal of v1 | planned |
 
 ### Trying v2
@@ -187,8 +188,24 @@ ptp-analyzer capture.pcap -q                       # failing checks, warnings, e
 ptp-analyzer capture.pcap --only sequence,two_step # selected checks
 ptp-analyzer capture.pcap --profile g8275.1        # judge every domain against this profile
 ptp-analyzer capture.pcap --profile-file op.toml   # a built-in profile with your own values
+ptp-analyzer capture.pcap --format json            # write report.json only (default: text,json)
+ptp-analyzer capture.pcap --output /srv/reports    # report files under another base directory
 ptp-analyzer --help
 ```
+
+**Report files.** Every run also writes its report to disk, whatever the console shows:
+
+```
+ptp-reports/<capture>/<YYYYMMDD-HHMMSS>/report.txt    always complete (the -v report), a log to keep
+                                        report.json   the full model, versioned schema
+```
+
+The base directory is `./ptp-reports` or `--output DIR`; `--format text`, `json` or `text,json` selects the
+files. Each run gets its own directory named after its start time (local time). A repeated run with the
+same capture (name, size, modification time), the same options and the same tool version rewrites its own
+directory instead of creating another; console verbosity does not count. Nothing is ever deleted or
+overwritten across different runs. The line `Report saved to <directory>` goes to stderr, so stdout stays
+the report itself. The JSON layout and its schema are described in [`docs/report-json.md`](docs/report-json.md).
 
 Without `--profile` the profile is suggested per domain from the traffic (address, domain, transport, delay
 mechanism). A forced profile is applied even where the traffic contradicts it, and every contradiction is
@@ -217,7 +234,8 @@ floor_us = 300            # forward delay deviations from 300 µs count (default
 
 Exit codes: 0 no findings or incidents at or above `--fail-on` (default `error`; incidents are at most
 warnings), 1 findings or incidents, 2 usage error or unreadable
-input (including an invalid profile file), 3 internal error. A damaged capture is analysed up to the damage
+input (including an invalid profile file) or report files that cannot be written (checked before the
+analysis starts), 3 internal error. A damaged capture is analysed up to the damage
 and reported. Finding codes, their severity and the check statuses are listed in
 [`docs/findings.md`](docs/findings.md).
 
@@ -242,8 +260,10 @@ mypy
 pytest --cov
 ```
 
-- `mypy` runs in `--strict` mode; coverage of `ptp_analyzer` must stay at or above 90 %, and at or above
-  95 % (branches) for `capture/` and `codec/`.
+- `mypy` runs in `--strict` mode; coverage of `ptp_analyzer` must stay at or above 90 %, at or above
+  95 % (branches) for `capture/` and `codec/`, and at or above 98 % for `report/`.
+- Text report snapshots live in `tests/data/snapshots`; after an intended change of the layout regenerate
+  them with `PTP_UPDATE_SNAPSHOTS=1 pytest tests/integration/test_report_snapshots.py` and review the diff.
 - `python -m tests.benchmark` measures throughput and memory against the targets (informational job in CI).
 - Tests are split into `tests/unit`, `tests/integration` and `tests/e2e`. Tests that compare against
   `tshark` run only where it is installed.
@@ -280,7 +300,7 @@ sudo python3 tools/lab/generate.py --out tests/data/lab-validation --seed 202612
 
 ```
 src/ptp_analyzer/     v2 package (in development)
-docs/                 v2 reference documents (finding codes, episodes, hypotheses)
+docs/                 v2 reference documents (finding codes, episodes, hypotheses, JSON report)
 tests/                v2 tests, test builders and test data
 tools/lab/            generator and verifier of the lab corpus
 PtpAnalyzer.py        v1 entry point

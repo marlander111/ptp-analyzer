@@ -1,0 +1,64 @@
+PTP Analyzer VERSION
+===============================================================================
+Capture   slave_host_rx_jitter.pcap (pcap, little-endian, resolution 1 ns, Ethernet)
+Period    2026-12-02T12:02:25.181500328Z -> 2026-12-02T12:03:25.144631956Z (59.963 s)
+Frames    6692 total, 6692 PTP, 0 not analysed
+Profile   g8275.1 (assumed for domains 24, 25): L2 transport, end-to-end delay mechanism, domain 24 (profile default), destination 01:1b:19:00:00:00, domain 25; but no delay-measurement messages seen
+Taken at  unknown (each hypothesis names where it holds; set --capture-point slave|mirror|master)
+Quality   resolution 1 ns; time order OK; no silence; Sync interval jitter 54.84 µs (MAD)
+
+Hypotheses --------------------------------------------------------------------
+  1. slave_host       strong    slave host (CPU, interrupts, network stack)
+     incidents #2, #4; if captured on slave
+  2. path_forward     strong    network path master -> slave
+     incidents #2, #4; if captured on mirror
+  + 2 weak hypotheses (side effects), shown with -v
+
+Incidents (>= warning) --------------------------------------------------------
+  #2 WARNING +20.399 s .. +24.971 s (4.572 s)  2026-12-02T12:02:45.580241395Z
+      hypotheses: slave_host (strong @slave), path_forward (strong @mirror)
+      dresp_turnaround  slave 42bbff.fffe.a164d8-1 d24: 8 anomalies, worst +13.59 ms at frame 2311 (threshold 3 ms)
+      delta_fwd         Sync from 9e8271.fffe.94656f-1 d25: 3 anomalies in 2 episodes, worst +6.722 ms at frame 2313 (threshold 1 ms)
+      delta_fwd         Sync from ca7f9a.fffe.009eba-1 d24: 4 anomalies in 2 episodes, worst +14.33 ms at frame 2830 (threshold 1 ms)
+      rx_timing         Announce from 9e8271.fffe.94656f-1 d25: 1 anomaly, worst +10.93 ms at frame 2482 (threshold 5 ms)
+  #4 WARNING +26.972 s .. +34.956 s (7.984 s)  2026-12-02T12:02:52.153437922Z
+      hypotheses: slave_host (strong @slave), path_forward (strong @mirror)
+      dresp_turnaround  slave 42bbff.fffe.a164d8-1 d24: 5 anomalies in 3 episodes, worst +6.652 ms at frame 3307 (threshold 3 ms)
+      delta_fwd         Sync from 9e8271.fffe.94656f-1 d25: 6 anomalies in 2 episodes, worst +12.97 ms at frame 3270 (threshold 1 ms)
+      rx_timing         Announce from 9e8271.fffe.94656f-1 d25: 2 anomalies, worst +8.647 ms at frame 3344 (threshold 5 ms)
+      delta_fwd         Sync from ca7f9a.fffe.009eba-1 d24: 3 anomalies in 2 episodes, worst +11.1 ms at frame 3425 (threshold 1 ms)
+  short spikes (info, single anomalies, details with -v): #1 +1.633 s, #3 +26.264 s, #5 +36.489 s
+
+Messages ----------------------------------------------------------------------
+  Announce 958, Sync 1914, Follow_Up 1914, Delay_Req 953, Delay_Resp 953
+
+Domain 24: 1 master, 1 slave --------------------------------------------------
+  slave       42bbff.fffe.a164d8-1  42:bb:ff:a1:64:d8  -> master ca7f9a.fffe.009eba-1
+              Delay_Req                 953   15.9/s  logMinDelayReqInterval -4 (from Delay_Resp)  953 answered
+  master      ca7f9a.fffe.009eba-1  ca:7f:9a:00:9e:ba
+              GM ca7f9a.fffe.009eba, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+              Sync                      957   15.9/s  log -4  two-step
+              Follow_Up                 957   15.9/s  log -4
+              Delay_Resp                953   15.9/s  log -4  to 1 slave
+
+Domain 25: 1 master -----------------------------------------------------------
+  master      9e8271.fffe.94656f-1  9e:82:71:94:65:6f
+              GM 9e8271.fffe.94656f, clockClass 6 (locked to primary reference), accuracy 100 ns, timeSource GNSS, steps 0, priority 128/128
+              Announce                  479    8.0/s  log -3
+              Sync                      957   16.0/s  log -4  two-step
+              Follow_Up                 957   16.0/s  log -4
+
+Checks ------------------------------------------------------------------------
+Domain 24  slave 42bbff.fffe.a164d8-1 -> master ca7f9a.fffe.009eba-1
+  all checks PASS (addressing, sequence, delay_e2e, capture_relation)
+Domain 24  master ca7f9a.fffe.009eba-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, delay_e2e, capture_relation, correction)
+Domain 25  master 9e8271.fffe.94656f-1
+  all checks PASS (announce, addressing, sequence, intervals, two_step, capture_relation, correction)
+
+Findings (>= warning) ---------------------------------------------------------
+  none (2 info findings, shown with -v)
+
+===============================================================================
+Result    OK - no findings at or above 'error' (exit 0)

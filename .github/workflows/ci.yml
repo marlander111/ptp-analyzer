@@ -56,6 +56,9 @@ jobs:
       - name: Coverage of capture and codec (branches, >= 95 %)
         run: coverage report --include="*/ptp_analyzer/capture/*,*/ptp_analyzer/codec/*" --fail-under=95
 
+      - name: Coverage of reports (branches, >= 98 %)
+        run: coverage report --include="*/ptp_analyzer/report/*" --fail-under=98
+
   benchmark:
     name: benchmark (informational)
     runs-on: ubuntu-latest

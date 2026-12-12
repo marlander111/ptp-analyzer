@@ -169,7 +169,7 @@ def test_run_writes_to_given_streams(healthy: Path) -> None:
     out, err = io.StringIO(), io.StringIO()
     assert cli_module.run([str(healthy), "-q"], out, err) == ExitCode.OK
     assert out.getvalue().startswith("Result    OK")
-    assert err.getvalue() == ""
+    assert err.getvalue().startswith("Report saved to " + str(Path("ptp-reports", "healthy.pcap")))
 
 
 def test_streams_without_reconfigure(healthy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
